@@ -2,6 +2,8 @@ package derp
 
 import (
 	"errors"
+	"io"
+	"reflect"
 	"testing"
 
 	"github.com/stretchr/testify/require"
@@ -82,4 +84,24 @@ func TestErrorAccessors(t *testing.T) {
 	require.Equal(t, "https://example.com/help", err.GetURL())
 	require.Equal(t, []any{"a", "b"}, err.GetDetails())
 	require.Equal(t, int64(1234567890), err.GetTimeStamp())
+}
+
+// TestError_NotComparable pins that Error is not comparable, and that errors.Is is safe to use on one.
+func TestError_NotComparable(t *testing.T) {
+
+	require.False(t, reflect.TypeFor[Error]().Comparable())
+
+	var first error = NotFound("location", "message")
+	var second error = NotFound("location", "message")
+
+	// errors.Is skips an uncomparable target, so it returns false and does not panic
+	require.NotPanics(t, func() {
+		require.False(t, errors.Is(first, second))
+		require.False(t, errors.Is(Wrap(first, "outer", "message"), first))
+	})
+
+	// A different type compares safely
+	require.NotPanics(t, func() {
+		require.False(t, first == io.EOF)
+	})
 }

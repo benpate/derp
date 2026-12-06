@@ -62,6 +62,8 @@ Plugins are configured on a system-wide basis, usually when your application sta
 
 The registry is safe for concurrent use: readers are wait-free, and `derp.SetPlugins` replaces the whole list in one atomic swap — so an application may also reconfigure its reporters at runtime (say, when a server reloads its logging configuration) while other goroutines are reporting errors. Prefer `SetPlugins` for runtime replacement: a `Clear`-then-`Add` sequence is safe, but briefly leaves the list empty, and errors reported into that moment vanish.
 
+A plugin handles its own failures. If one panics, `derp.Report` recovers, discards the panic, and still calls the plugins after it. A nil plugin is left out of the list.
+
 ```go
 import "github.com/benpate/derp/plugins/mongodb"
 

@@ -192,3 +192,88 @@ type atomicCountingPlugin struct {
 func (plugin *atomicCountingPlugin) Report(error) {
 	plugin.count.Add(1)
 }
+
+// panickingPlugin panics whenever it is asked to report an error.
+type panickingPlugin struct{}
+
+func (panickingPlugin) Report(error) {
+	panic("reporter failed")
+}
+
+// TestSetPlugins_Nil verifies that SetPlugins(nil) leaves an empty list that Report can use.
+func TestSetPlugins_Nil(t *testing.T) {
+
+	original := Plugins.slice()
+	t.Cleanup(func() { Plugins.Set(original...) })
+
+	SetPlugins(nil)
+	assert.Equal(t, 0, Plugins.Len())
+	assert.NotPanics(t, func() { Report(NotFound("location", "message")) })
+}
+
+// TestReporterList_NilReporter verifies that Set and Add leave nil reporters out of the list.
+func TestReporterList_NilReporter(t *testing.T) {
+
+	var list ReporterList
+
+	first := &countingPlugin{}
+	second := &countingPlugin{}
+
+	list.Set(first, nil, second)
+	assert.Equal(t, 2, list.Len())
+	assert.Same(t, first, list.slice()[0])
+	assert.Same(t, second, list.slice()[1])
+
+	list.Add(nil)
+	assert.Equal(t, 2, list.Len())
+
+	assert.NotPanics(t, func() { list.report(NotFound("location", "message")) })
+	assert.Equal(t, 1, first.count)
+	assert.Equal(t, 1, second.count)
+}
+
+// TestReporterList_TypedNilReporter verifies that a nil pointer inside a Reporter
+// does not stop the reporters after it.
+func TestReporterList_TypedNilReporter(t *testing.T) {
+
+	var list ReporterList
+	var typedNil *countingPlugin
+
+	last := &countingPlugin{}
+	list.Set(typedNil, last)
+
+	assert.NotPanics(t, func() { list.report(NotFound("location", "message")) })
+	assert.Equal(t, 1, last.count)
+}
+
+// TestReport_PanickingReporter verifies that a reporter that panics does not
+// panic the caller, and that the reporters after it still receive the error.
+func TestReport_PanickingReporter(t *testing.T) {
+
+	original := Plugins.slice()
+	t.Cleanup(func() { Plugins.Set(original...) })
+
+	first := &countingPlugin{}
+	last := &countingPlugin{}
+	Plugins.Set(first, panickingPlugin{}, last)
+
+	assert.NotPanics(t, func() { Report(NotFound("location", "message")) })
+	assert.Equal(t, 1, first.count)
+	assert.Equal(t, 1, last.count)
+}
+
+// TestReporterList_NilList verifies that every method of a nil *ReporterList returns without panic.
+func TestReporterList_NilList(t *testing.T) {
+
+	var list *ReporterList
+
+	assert.NotPanics(t, func() {
+		list.Set(&countingPlugin{})
+		list.Add(&countingPlugin{})
+		list.Clear()
+		list.report(NotFound("location", "message"))
+	})
+
+	assert.Equal(t, 0, list.Len())
+	assert.Empty(t, list.slice())
+}

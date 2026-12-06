@@ -46,6 +46,21 @@ func TestReportFunc(t *testing.T) {
 	require.Equal(t, 1, counter.count)
 }
 
+func TestReportFunc_Nil(t *testing.T) {
+
+	original := Plugins.slice()
+	t.Cleanup(func() { Plugins.Set(original...) })
+
+	counter := &countingPlugin{}
+	Plugins.Set(counter)
+
+	// A nil function is skipped, and nothing is reported
+	var fn func() error
+
+	require.NotPanics(t, func() { ReportFunc(fn) })
+	require.Equal(t, 0, counter.count)
+}
+
 func TestReportWrapped(_ *testing.T) {
 
 	inner := newError(codeInternalError, "ouch", "omg")

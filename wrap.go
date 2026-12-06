@@ -31,13 +31,7 @@ func Wrap(inner error, location string, message string, details ...any) error {
 		Code:         ErrorCode(inner),
 	}
 
-	for _, detail := range details {
-		if option, ok := detail.(Option); ok {
-			option(&result)
-		} else {
-			result.Details = append(result.Details, detail)
-		}
-	}
+	result.applyDetails(details)
 
 	return result
 }

@@ -87,3 +87,63 @@ func TestWithMessage(t *testing.T) {
 	err := newError(123, "whatever", "dude", WithMessage("message"))
 	assert.Equal(t, "message", Message(err))
 }
+
+func TestOption_Nil_New(t *testing.T) {
+
+	var option Option
+
+	e := newError(codeNotFoundError, "Location", "Message", option)
+	assert.Equal(t, codeNotFoundError, e.Code)
+	assert.Empty(t, e.Details)
+}
+
+func TestOption_Nil_Constructor(t *testing.T) {
+
+	var option Option
+
+	e := NotFound("Location", "Message", option)
+	assert.Equal(t, codeNotFoundError, e.Code)
+	assert.Empty(t, e.Details)
+}
+
+func TestOption_Nil_Wrap(t *testing.T) {
+
+	var option Option
+
+	wrapped := Wrap(NotFound("Inner", "Message"), "Location", "Message", option)
+
+	var e Error
+	require.True(t, errors.As(wrapped, &e))
+	assert.Equal(t, codeNotFoundError, e.Code)
+	assert.Empty(t, e.Details)
+}
+
+func TestOption_Nil_WrapIF(t *testing.T) {
+
+	var option Option
+
+	wrapped := WrapIF(NotFound("Inner", "Message"), "Location", "Message", option)
+	require.Error(t, wrapped)
+
+	var e Error
+	require.True(t, errors.As(wrapped, &e))
+	assert.Equal(t, codeNotFoundError, e.Code)
+	assert.Empty(t, e.Details)
+}
+
+func TestOption_Nil_BetweenDetails(t *testing.T) {
+
+	var option Option
+
+	e := newError(codeNotFoundError, "Location", "Message", "first", option, "second")
+	assert.Equal(t, []any{"first", "second"}, e.Details)
+}
+
+func TestOption_Nil_BesideRealOption(t *testing.T) {
+
+	var option Option
+
+	e := newError(codeNotFoundError, "Location", "Message", option, WithCode(codeInternalError), "detail")
+	assert.Equal(t, codeInternalError, e.Code)
+	assert.Equal(t, []any{"detail"}, e.Details)
+}

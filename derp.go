@@ -190,13 +190,7 @@ func newError(code int, location string, message string, details ...any) Error {
 		TimeStamp: time.Now().Unix(),
 	}
 
-	for _, detail := range details {
-		if option, ok := detail.(Option); ok {
-			option(&result)
-		} else {
-			result.Details = append(result.Details, detail)
-		}
-	}
+	result.applyDetails(details)
 
 	return result
 }

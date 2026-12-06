@@ -1,7 +1,29 @@
 package derp
 
-// Option defines a function that modifies a derp.Error
+// Option defines a function that modifies a derp.Error.
+// A nil Option is skipped: it is not called, and it is not stored as a detail.
 type Option func(*Error)
+
+// applyDetails calls each Option in the list, and appends every other value to Details.
+func (err *Error) applyDetails(details []any) {
+
+	for _, detail := range details {
+
+		option, isOption := detail.(Option)
+
+		if !isOption {
+			err.Details = append(err.Details, detail)
+			continue
+		}
+
+		// A nil Option is skipped, because calling it would panic.
+		if option == nil {
+			continue
+		}
+
+		option(err)
+	}
+}
 
 // WithCode returns an option that sets the derp.Error code
 func WithCode(code int) Option {

@@ -2,6 +2,7 @@ package derp
 
 import (
 	"bytes"
+	"errors"
 	"io"
 	"net/http"
 	"net/textproto"
@@ -215,6 +216,7 @@ func (err HTTPError) Unwrap() error {
 // and `X-Rate-Limit-Reset`.
 //
 // If no such header is found, this method returns a default of 1 minute.
+// The response is not trusted, so the result is always between zero and 24 hours.
 // https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Status/429
 func (err HTTPError) GetRetryAfter() time.Duration {
 
@@ -236,27 +238,29 @@ func (err HTTPError) GetRetryAfter() time.Duration {
 			continue
 		}
 
-		// Integers represent the number of seconds to wait
-		// (named `atoiError` so that it does not shadow the `err` receiver)
-		if seconds, atoiError := strconv.Atoi(value); atoiError == nil {
-			return nonNegative(time.Duration(seconds) * time.Second)
+		// Integers represent the number of seconds to wait, or a Unix time.  A number that
+		// is out of range is parsed as the nearest limit, so it is bounded like any other.
+		seconds, parseError := strconv.ParseInt(value, 10, 64)
+
+		if (parseError == nil) || errors.Is(parseError, strconv.ErrRange) {
+			return retryAfterSeconds(seconds, time.Now())
 		}
 
 		// RFC3339 timestamps represent the time when the rate limit resets
 		if resetAt, parseError := time.Parse(time.RFC3339, value); parseError == nil {
-			return nonNegative(time.Until(resetAt))
+			return boundRetryAfter(time.Until(resetAt))
 		}
 
 		// RFC1123 timestamps represent the time when the rate limit resets
 		if resetAt, parseError := time.Parse(time.RFC1123, value); parseError == nil {
-			return nonNegative(time.Until(resetAt))
+			return boundRetryAfter(time.Until(resetAt))
 		}
 
 		// Last resort: the remaining legal HTTP-date formats (RFC850 and asctime), which
 		// RFC9110 requires recipients to accept.
 		// https://www.rfc-editor.org/rfc/rfc9110.html#name-date-time-formats
 		if resetAt, parseError := http.ParseTime(value); parseError == nil {
-			return nonNegative(time.Until(resetAt))
+			return boundRetryAfter(time.Until(resetAt))
 		}
 	}
 
@@ -264,13 +268,34 @@ func (err HTTPError) GetRetryAfter() time.Duration {
 	return defaultRetryAfter
 }
 
-// nonNegative clamps a retry-after duration to zero.
-func nonNegative(duration time.Duration) time.Duration {
+// retryAfterSeconds converts a number from a header into a wait between zero and maxRetryAfter.
+// The comparisons are made in whole seconds, so that no value can overflow a time.Duration.
+func retryAfterSeconds(seconds int64, now time.Time) time.Duration {
+
+	// A number too large to be a wait is a Unix time, as GitHub sends in X-Ratelimit-Reset
+	if seconds > retryAfterEpochSeconds {
+		seconds -= now.Unix()
+	}
+
+	// A deadline that has already passed means the limit has reset, so wait no longer.
+	if seconds <= 0 {
+		return 0
+	}
+
+	if seconds >= int64(maxRetryAfter/time.Second) {
+		return maxRetryAfter
+	}
+
+	return time.Duration(seconds) * time.Second
+}
+
+// boundRetryAfter limits a wait to the range from zero to maxRetryAfter.
+func boundRetryAfter(duration time.Duration) time.Duration {
 
 	// A deadline that has already passed means the limit has reset, so wait no longer.
 	if duration < 0 {
 		return 0
 	}
 
-	return duration
+	return min(duration, maxRetryAfter)
 }

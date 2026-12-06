@@ -3,6 +3,7 @@ package derp
 import (
 	"errors"
 	"net/http"
+	"strconv"
 	"testing"
 	"time"
 
@@ -337,4 +338,69 @@ func TestHTTPError_GetRetryAfter_ANSIC(t *testing.T) {
 	}
 
 	require.Equal(t, 120*time.Second, err.GetRetryAfter().Truncate(time.Second))
+}
+
+// TestHTTPError_GetRetryAfter_Bounded verifies that no header value produces a wait outside zero to 24 hours.
+func TestHTTPError_GetRetryAfter_Bounded(t *testing.T) {
+
+	now := time.Now().Unix()
+	epoch := func(offset int64) string { return strconv.FormatInt(now+offset, 10) }
+
+	tests := []struct {
+		name     string
+		header   string
+		value    string
+		expected time.Duration
+	}{
+		{"one second under the maximum", "Retry-After", "86399", 86399 * time.Second},
+		{"the maximum", "Retry-After", "86400", maxRetryAfter},
+		{"one second over the maximum", "Retry-After", "86401", maxRetryAfter},
+		{"246 years of seconds", "Retry-After", "7776000000", maxRetryAfter},
+		{"the largest count that is not a Unix time", "Retry-After", "315360000", maxRetryAfter},
+		{"a Unix time in 1980 has passed", "Retry-After", "315360001", 0},
+		{"overflows a Duration", "Retry-After", "99999999999999", maxRetryAfter},
+		{"overflows a Duration to a negative", "Retry-After", "9223372037", maxRetryAfter},
+		{"the largest int64", "Retry-After", "9223372036854775807", maxRetryAfter},
+		{"larger than an int64", "Retry-After", "99999999999999999999999", maxRetryAfter},
+		{"smaller than an int64", "Retry-After", "-99999999999999999999999", 0},
+		{"a Unix time two minutes ahead", "X-Ratelimit-Reset", epoch(121), 120 * time.Second},
+		{"a Unix time that has passed", "X-Ratelimit-Reset", epoch(-60), 0},
+		{"a Unix time 57 years ahead", "X-Rate-Limit-Reset", epoch(1796500000), maxRetryAfter},
+		{"an HTTP date in the year 9999", "Retry-After", "Fri, 31 Dec 9999 23:59:59 GMT", maxRetryAfter},
+		{"an RFC3339 date in the year 9999", "X-Ratelimit-Reset", "9999-12-31T23:59:59Z", maxRetryAfter},
+	}
+
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+
+			httpError := HTTPError{
+				Response: HTTPResponseReport{
+					StatusCode: 429,
+					Header:     http.Header{test.header: []string{test.value}},
+				},
+			}
+
+			actual := httpError.GetRetryAfter()
+
+			// A Unix time is measured against the clock, so allow the test two seconds to run
+			require.InDelta(t, test.expected.Seconds(), actual.Seconds(), 2)
+			require.GreaterOrEqual(t, actual, time.Duration(0))
+			require.LessOrEqual(t, actual, maxRetryAfter)
+		})
+	}
+}
+
+// TestIsTooManyRequests_Bounded verifies that the wait a caller receives is bounded too.
+func TestIsTooManyRequests_Bounded(t *testing.T) {
+
+	httpError := HTTPError{
+		Response: HTTPResponseReport{
+			StatusCode: 429,
+			Header:     http.Header{"Retry-After": []string{"7776000000"}},
+		},
+	}
+
+	isTooMany, wait := IsTooManyRequests(Wrap(httpError, "location", "message"))
+	require.True(t, isTooMany)
+	require.Equal(t, maxRetryAfter, wait)
 }

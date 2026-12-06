@@ -13,6 +13,12 @@ import "time"
 // defaultRetryAfter is how long to wait when a rate-limited response names no wait of its own
 const defaultRetryAfter = time.Minute
 
+// maxRetryAfter is the longest wait that is accepted from the headers of a response
+const maxRetryAfter = 24 * time.Hour
+
+// retryAfterEpochSeconds is ten years of seconds. A larger number in a header is read as a Unix time.
+const retryAfterEpochSeconds = 10 * 365 * 24 * 60 * 60
+
 const (
 
 	// codeBadRequestError indicates that the request is not properly formatted.

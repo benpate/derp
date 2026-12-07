@@ -5,7 +5,6 @@ import (
 	"errors"
 	"io"
 	"net/http"
-	"net/textproto"
 	"strconv"
 	"time"
 )
@@ -31,10 +30,8 @@ func NewHTTPError(request *http.Request, response *http.Response) HTTPError {
 			Header: RedactHeader(request.Header),
 		}
 
-		// RULE: A Request is not guaranteed to have a URL, which cannot be stringified when nil.
-		if request.URL != nil {
-			result.Request.URL = request.URL.String()
-		}
+		// A Request is not guaranteed to have a URL, and redactURL reports a nil one as ""
+		result.Request.URL = redactURL(request.URL)
 	}
 
 	if response != nil {
@@ -104,70 +101,18 @@ type replayBody struct {
 }
 
 // WrapHTTPError creates a new HTTPError object from the given request/response
-// ands wraps an existing error
+// and wraps an existing error, redacting the URL of a *url.Error the same way.
 func WrapHTTPError(err error, request *http.Request, response *http.Response) HTTPError {
 
 	result := NewHTTPError(request, response)
-	result.WrappedValue = err
+	result.WrappedValue = redactURLError(err)
 
-	return result
-}
-
-// RedactedValue replaces a header value that carries a credential. It is exported so
-// that a caller formatting its own output marks a redaction the same way derp does.
-const RedactedValue = "[REDACTED]"
-
-// redactedHeaders are the headers whose values are replaced when a transaction is
-// recorded, keyed in canonical form.
-//
-// RULE: this map stays unexported, and callers reach it through IsSensitiveHeader.
-// An exported map can be emptied by anyone who imports derp, which would silently
-// disable redaction for the whole process.
-var redactedHeaders = map[string]bool{
-	"Authorization":       true,
-	"Cookie":              true,
-	"Proxy-Authorization": true,
-	"Set-Cookie":          true,
-	"Signature":           true,
-	"X-Api-Key":           true,
-}
-
-// IsSensitiveHeader returns TRUE if a header carries a credential that must not be
-// logged. Use it when formatting headers by hand; use RedactHeader when you have a map.
-func IsSensitiveHeader(name string) bool {
-	return redactedHeaders[textproto.CanonicalMIMEHeaderKey(name)]
-}
-
-// RedactHeader returns a copy of the provided headers with credential-bearing
-// values replaced
-func RedactHeader(header http.Header) http.Header {
-
-	// RULE: copy before writing. These headers belong to a live http.Request or
-	// http.Response, and redacting in place would strip the credential from the very
-	// request that is still using it.
-	result := header.Clone()
-
-	if result == nil {
-		return nil
-	}
-
-	// RULE: walk the map's OWN keys rather than looking up canonical names. A Header
-	// built by hand can hold `authorization`, which no canonical lookup finds -- and
-	// JSON serializes the raw map, so a missed key is a published credential.
-	for name := range result {
-		if redactedHeaders[textproto.CanonicalMIMEHeaderKey(name)] {
-			result[name] = []string{RedactedValue}
-		}
-	}
-
-	// A recorded error outlives the transaction it describes: it is wrapped, returned,
-	// serialized, and written to a log somebody else reads.
 	return result
 }
 
 // HTTPRequestReport includes details of a failed HTTP request
 type HTTPRequestReport struct {
-	URL    string      `json:"url"`    // Fully qualified URL that was requested
+	URL    string      `json:"url"`    // URL that was requested, with its password and query values redacted
 	Method string      `json:"method"` // HTTP method (GET, POST, etc) used to make the request
 	Header http.Header `json:"header"` // Headers sent with the request, with credential-bearing values redacted
 }

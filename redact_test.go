@@ -1,9 +1,12 @@
 package derp
 
 import (
+	"context"
 	"encoding/json"
+	"errors"
 	"net/http"
 	"net/http/httptest"
+	"net/url"
 	"testing"
 
 	"github.com/stretchr/testify/require"
@@ -146,6 +149,123 @@ func TestRedactHeader_RedactsSignature(t *testing.T) {
 
 	require.Equal(t, RedactedValue, result.Get("Signature"))
 	require.NotContains(t, result.Get("Signature"), "AAAA-very-long-base64")
+}
+
+// TestRedactURL covers each part of a URL that can contain a credential
+func TestRedactURL(t *testing.T) {
+
+	tests := []struct {
+		name     string
+		value    string
+		expected string
+	}{
+		{"no query", "https://example.com/path", "https://example.com/path"},
+		{"query values", "https://example.com/v1/geocode/search?apiKey=SECRET&text=123+Main+St", "https://example.com/v1/geocode/search?apiKey=[REDACTED]&text=[REDACTED]"},
+		{"sorted names", "https://example.com/?z=SECRET&a=SECRET", "https://example.com/?a=[REDACTED]&z=[REDACTED]"},
+		{"repeated name", "https://example.com/?key=SECRET&key=SECRET", "https://example.com/?key=[REDACTED]"},
+		{"empty value", "https://example.com/?debug", "https://example.com/?debug=[REDACTED]"},
+		{"escaped name", "https://example.com/?a%20b=SECRET", "https://example.com/?a+b=[REDACTED]"},
+		{"malformed pair", "https://example.com/?good=SECRET&bad=%zzSECRET", "https://example.com/?good=[REDACTED]"},
+		{"semicolon", "https://example.com/?a=SECRET;b=SECRET", "https://example.com/"},
+		{"empty query", "https://example.com/x?", "https://example.com/x"},
+		{"password", "https://user:SECRET@example.com/x", "https://user:%5BREDACTED%5D@example.com/x"},
+		{"user without password", "https://user@example.com/x", "https://user@example.com/x"},
+		{"fragment", "https://example.com/callback#access_token=SECRET", "https://example.com/callback"},
+	}
+
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			value, parseError := url.Parse(test.value)
+			require.NoError(t, parseError)
+			require.Equal(t, test.expected, redactURL(value))
+		})
+	}
+
+	require.Empty(t, redactURL(nil))
+}
+
+// TestNewHTTPError_RedactsURL confirms the recorded URL keeps no credential, and the
+// caller's URL is unchanged
+func TestNewHTTPError_RedactsURL(t *testing.T) {
+
+	request := httptest.NewRequest(http.MethodGet, "https://user:SECRET-PASSWORD@example.com/search?apiKey=SECRET-KEY#SECRET-FRAGMENT", nil)
+	original := request.URL.String()
+
+	err := NewHTTPError(request, nil)
+
+	require.NotContains(t, Serialize(err), "SECRET")
+	require.Equal(t, "https://user:%5BREDACTED%5D@example.com/search?apiKey=[REDACTED]", err.Request.URL)
+	require.Equal(t, original, request.URL.String())
+}
+
+// TestWrapHTTPError_RedactsURLError confirms a transport failure's URL is redacted,
+// and the copy still answers errors.As, errors.Is, and Timeout
+func TestWrapHTTPError_RedactsURLError(t *testing.T) {
+
+	original := &url.Error{Op: "Get", URL: "https://example.com/search?apiKey=SECRET-KEY", Err: context.DeadlineExceeded}
+
+	err := Wrap(WrapHTTPError(original, nil, nil), "location", "Sending HTTP request")
+
+	require.NotContains(t, Serialize(err), "SECRET")
+	require.ErrorIs(t, err, context.DeadlineExceeded)
+
+	var urlError *url.Error
+	require.ErrorAs(t, err, &urlError)
+	require.NotNil(t, urlError)
+	require.Equal(t, "https://example.com/search?apiKey=[REDACTED]", urlError.URL)
+	require.Equal(t, "Get", urlError.Op)
+	require.True(t, urlError.Timeout())
+
+	// The caller's error is copied, not changed
+	require.Equal(t, "https://example.com/search?apiKey=SECRET-KEY", original.URL)
+}
+
+// TestWrapHTTPError_RedactsClientError confirms the redaction with the error that
+// http.Client returns when a server cannot be reached
+func TestWrapHTTPError_RedactsClientError(t *testing.T) {
+
+	server := httptest.NewServer(http.NotFoundHandler())
+	server.Close()
+
+	request, requestError := http.NewRequestWithContext(t.Context(), http.MethodGet, server.URL+"/search?apiKey=SECRET-KEY", nil)
+	require.NoError(t, requestError)
+
+	response, clientError := server.Client().Do(request)
+
+	if response != nil {
+		require.NoError(t, response.Body.Close())
+	}
+
+	require.Error(t, clientError)
+
+	err := WrapHTTPError(clientError, request, response)
+
+	require.NotContains(t, Serialize(err), "SECRET")
+	require.NotContains(t, err.Error(), "SECRET")
+}
+
+// TestRedactURLError_Unparseable confirms a URL that does not parse is replaced whole
+func TestRedactURLError_Unparseable(t *testing.T) {
+
+	original := &url.Error{Op: "parse", URL: "://example.com/?apiKey=SECRET", Err: errors.New("missing protocol scheme")}
+
+	var urlError *url.Error
+	require.ErrorAs(t, redactURLError(original), &urlError)
+	require.NotNil(t, urlError)
+	require.Equal(t, RedactedValue, urlError.URL)
+}
+
+// TestRedactURLError_OtherErrors confirms every other error, including a nil
+// *url.Error, is returned unchanged
+func TestRedactURLError_OtherErrors(t *testing.T) {
+
+	plain := errors.New("plain")
+	require.Equal(t, plain, redactURLError(plain))
+
+	require.Nil(t, redactURLError(nil))
+
+	var nilURLError *url.Error
+	require.Equal(t, error(nilURLError), redactURLError(nilURLError))
 }
 
 // TestRedactHeader_NilHeader confirms the exported entry point tolerates a nil map

@@ -242,8 +242,8 @@ func TestSerialize(t *testing.T) {
 	// a valid error serializes to JSON
 	require.Contains(t, Serialize(newError(404, "location", "message")), `"message":"message"`)
 
-	// an error that cannot be marshaled (a func in Details) serializes to an empty string
-	require.Equal(t, "", Serialize(Error{Details: []any{func() {}}}))
+	// a detail that cannot be marshaled (a func) is written as its type name
+	require.Equal(t, `{"code":0,"location":"","message":"","details":["func()"],"timestamp":0}`, Serialize(Error{Details: []any{func() {}}}))
 }
 
 func TestRootMessage(t *testing.T) {

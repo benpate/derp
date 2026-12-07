@@ -2,7 +2,6 @@
 package derp
 
 import (
-	"encoding/json"
 	"errors"
 	"time"
 )
@@ -306,7 +305,8 @@ func Details(err error) []any {
 	return nil
 }
 
-// Serialize converts any error into its JSON string representation.
+// Serialize converts any error into its JSON string representation.  An error with no JSON
+// form of its own is written as its message, so only a nil error returns an empty string.
 func Serialize(err error) string {
 
 	// double nil check to make nilaway happy
@@ -314,12 +314,7 @@ func Serialize(err error) string {
 		return ""
 	}
 
-	// Named `marshalError` so that it does not shadow the `err` parameter
-	if bytes, marshalError := json.Marshal(err); marshalError == nil {
-		return string(bytes)
-	}
-
-	return ""
+	return string(encodeError(err))
 }
 
 /******************************************

@@ -58,7 +58,7 @@ Every derp error is defined with a specific error code, corresponding to the sta
 
 The derp package uses plugins to report errors to an external source. Plugins can send the error to the error console, to a database, an external service, or anywhere else you desire.
 
-Plugins are configured on a system-wide basis, usually when your application starts up. If you don't set up any plugins, then the default setting is to report errors to the system console.
+Plugins are configured on a system-wide basis, usually when your application starts up. If you don't set up any plugins, then the default setting is to write each error to the standard error stream as JSON. A report is never empty: an error with no JSON form of its own is written as `{"message": ...}`, and a detail that cannot be encoded is written as its type name.
 
 The registry is safe for concurrent use: readers are wait-free, and `derp.SetPlugins` replaces the whole list in one atomic swap — so an application may also reconfigure its reporters at runtime (say, when a server reloads its logging configuration) while other goroutines are reporting errors. Prefer `SetPlugins` for runtime replacement: a `Clear`-then-`Add` sequence is safe, but briefly leaves the list empty, and errors reported into that moment vanish.
 
@@ -69,7 +69,7 @@ import "github.com/benpate/derp/plugins/mongodb"
 
 func init() {
 
-    // Replace the default ConsolePlugin{} with a database plugin
+    // Replace the default plugins.JSON{} with a database plugin
     // that inserts error reports into your database.
     derp.SetPlugins(mongodb.New(connectionString, collectionName))
 }
@@ -96,7 +96,7 @@ derp.IsTimeoutError(err) // a 408, 504, or 524 code, an expired context, or a ne
 
 The package includes a default reporter.  At startup, pass any objects that implement the `Reporter` interface to `derp.SetPlugins()`, which replaces the whole list in a single atomic swap.
 
-* `Console` write a human-friendly error report to the console (this package)
+* `plugins.JSON` writes each error report to the standard error stream as indented JSON (this package)
 * [`derp-mongo`](https://github.com/benpate/derp-mongo) writes error reports to a MongoDB database
 * [`derp-zerolog`](https://github.com/benpate/derp-zerolog) writes error reports to the [zerolog](https://github.com/rs/zerolog) logging package
 

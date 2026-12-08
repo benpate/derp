@@ -166,6 +166,25 @@ func TestTimeout(t *testing.T) {
 	require.Equal(t, codeTimeout, ErrorCode(err))
 }
 
+// TestNotImplemented verifies that NotImplemented uses its second argument as the
+// message, like every other constructor, and keeps the rest as details
+func TestNotImplemented(t *testing.T) {
+	err := NotImplemented("location", "Public notes are not supported", "detail")
+	require.Equal(t, codeNotImplementedError, ErrorCode(err))
+	require.Equal(t, "Public notes are not supported", err.Message)
+	require.Equal(t, []any{"detail"}, err.Details)
+	require.Equal(t, "location: Public notes are not supported", err.Error())
+}
+
+// TestNotImplementedError_TakesNoMessage verifies that the deprecated alias keeps
+// its old signature, so code written against it still compiles and reads the same
+func TestNotImplementedError_TakesNoMessage(t *testing.T) {
+	err := NotImplementedError("location", "detail")
+	require.Equal(t, codeNotImplementedError, ErrorCode(err))
+	require.Equal(t, "Not Implemented", err.Message)
+	require.Equal(t, []any{"detail"}, err.Details)
+}
+
 // TestDeprecatedErrorFns exercises the deprecated *Error() constructors,
 // confirming they still produce the same error codes as their replacements.
 func TestDeprecatedErrorFns(t *testing.T) {

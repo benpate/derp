@@ -86,8 +86,8 @@ func Internal(location string, message string, details ...any) Error {
 // NotImplemented returns a (501) Not Implemented error
 // which indicates that the server does not support the functionality required to fulfill the request.
 // https://www.rfc-editor.org/rfc/rfc9110.html#name-501-not-implemented
-func NotImplemented(location string, details ...any) Error {
-	return newError(codeNotImplementedError, location, "Not Implemented", details...)
+func NotImplemented(location string, message string, details ...any) Error {
+	return newError(codeNotImplementedError, location, message, details...)
 }
 
 // BadGateway returns a (502) Bad Gateway error
@@ -173,7 +173,7 @@ func InternalError(location string, message string, details ...any) Error {
 
 // NotImplementedError returns a (501) Not Implemented error.
 //
-// Deprecated: use NotImplemented() instead.
+// Deprecated: use NotImplemented() instead, which takes a message.
 func NotImplementedError(location string, details ...any) Error {
 	return newError(codeNotImplementedError, location, "Not Implemented", details...)
 }

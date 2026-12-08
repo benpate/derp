@@ -1,3 +1,3 @@
 // Package plugins provides a number of reporting plugins for derp.
-// Plugins can be activated by calling derp.Plugins.Add() with the desired plugin.
+// A reporter is activated by passing it to derp.SetReporters().
 package plugins

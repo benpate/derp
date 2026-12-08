@@ -60,7 +60,13 @@ The derp package uses plugins to report errors to an external source. Plugins ca
 
 Plugins are configured on a system-wide basis, usually when your application starts up. If you don't set up any plugins, then the default setting is to write each error to the standard error stream as JSON. A report is never empty: an error with no JSON form of its own is written as `{"message": ...}`, and a detail that cannot be encoded is written as its type name.
 
-The registry is safe for concurrent use: readers are wait-free, and `derp.SetPlugins` replaces the whole list in one atomic swap — so an application may also reconfigure its reporters at runtime (say, when a server reloads its logging configuration) while other goroutines are reporting errors. Prefer `SetPlugins` for runtime replacement: a `Clear`-then-`Add` sequence is safe, but briefly leaves the list empty, and errors reported into that moment vanish.
+The reporter list is safe for concurrent use: readers are wait-free, and `derp.SetReporters` replaces the whole list in one atomic swap. So an application may also reconfigure its reporters at runtime (say, when a server reloads its logging configuration) while other goroutines are reporting errors. `derp.Reporters` returns a copy of the current list, which lets a test replace the reporters and then put back what was there:
+
+```go
+previous := derp.Reporters()
+derp.SetReporters(recorder)
+t.Cleanup(func() { derp.SetReporters(previous...) })
+```
 
 A plugin handles its own failures. If one panics, `derp.Report` recovers, discards the panic, and still calls the plugins after it. A nil plugin is left out of the list.
 
@@ -71,7 +77,7 @@ func init() {
 
     // Replace the default plugins.JSON{} with a database plugin
     // that inserts error reports into your database.
-    derp.SetPlugins(mongodb.New(connectionString, collectionName))
+    derp.SetReporters(mongodb.New(connectionString, collectionName))
 }
 
 func SomewhereInYourCode() {
@@ -94,7 +100,7 @@ derp.IsTimeoutError(err) // a 408, 504, or 524 code, an expired context, or a ne
 
 ### Plug-Ins
 
-The package includes a default reporter.  At startup, pass any objects that implement the `Reporter` interface to `derp.SetPlugins()`, which replaces the whole list in a single atomic swap.
+The package includes a default reporter.  At startup, pass any objects that implement the `Reporter` interface to `derp.SetReporters()`, which replaces the whole list in a single atomic swap.
 
 * `plugins.JSON` writes each error report to the standard error stream as indented JSON (this package)
 * [`derp-mongo`](https://github.com/benpate/derp-mongo) writes error reports to a MongoDB database

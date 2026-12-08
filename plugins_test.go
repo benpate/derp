@@ -19,30 +19,33 @@ func (plugin *countingPlugin) Report(error) {
 	plugin.count++
 }
 
-func TestPlugins(t *testing.T) {
+func TestReporterList_Global(t *testing.T) {
 
-	// Plugins are initialized containing a single item: ConsolePlugin{}
-	assert.Equal(t, 1, Plugins.Len())
+	original := reporters.slice()
+	t.Cleanup(func() { reporters.Set(original...) })
+
+	// The list starts with a single item: plugins.JSON{}
+	assert.Equal(t, 1, reporters.Len())
 
 	// Test making the list empty
-	Plugins.Clear()
-	assert.Equal(t, 0, Plugins.Len())
+	reporters.Clear()
+	assert.Equal(t, 0, reporters.Len())
 
 	// Test adding items to the list
-	Plugins.Add(plugins.JSON{})
-	Plugins.Add(plugins.JSON{})
-	Plugins.Add(plugins.JSON{})
-	assert.Equal(t, 3, Plugins.Len())
+	reporters.Add(plugins.JSON{})
+	reporters.Add(plugins.JSON{})
+	reporters.Add(plugins.JSON{})
+	assert.Equal(t, 3, reporters.Len())
 }
 
 // TestReporterList_Local verifies that Add/Clear mutate the receiver itself,
-// not the package-global Plugins (the bug this method signature fixed).
+// not the package-global list (the bug this method signature fixed).
 func TestReporterList_Local(t *testing.T) {
 
-	globalLen := Plugins.Len()
+	globalLen := reporters.Len()
 
-	// A zero-value ReporterList is usable
-	var list ReporterList
+	// A zero-value reporterList is usable
+	var list reporterList
 	assert.Equal(t, 0, list.Len())
 
 	// Add must grow the local list
@@ -50,20 +53,20 @@ func TestReporterList_Local(t *testing.T) {
 	list.Add(plugins.JSON{})
 	assert.Equal(t, 2, list.Len())
 
-	// ...and must NOT touch the global Plugins
-	assert.Equal(t, globalLen, Plugins.Len())
+	// ...and must NOT touch the global list
+	assert.Equal(t, globalLen, reporters.Len())
 
 	// Clear must empty the local list, leaving the global untouched
 	list.Clear()
 	assert.Equal(t, 0, list.Len())
-	assert.Equal(t, globalLen, Plugins.Len())
+	assert.Equal(t, globalLen, reporters.Len())
 }
 
 // TestReporterList_Set verifies that Set replaces the whole list in one step, and that later
 // changes to the caller's slice do not leak into the published list.
 func TestReporterList_Set(t *testing.T) {
 
-	var list ReporterList
+	var list reporterList
 
 	first := &countingPlugin{}
 	second := &countingPlugin{}
@@ -74,9 +77,9 @@ func TestReporterList_Set(t *testing.T) {
 	assert.Equal(t, 2, list.Len())
 
 	// The published list is a defensive copy: mutating the caller's slice changes nothing
-	reporters := []Reporter{first}
-	list.Set(reporters...)
-	reporters[0] = second
+	values := []Reporter{first}
+	list.Set(values...)
+	values[0] = second
 	assert.Equal(t, 1, list.Len())
 	assert.Same(t, first, list.slice()[0])
 }
@@ -85,12 +88,15 @@ func TestReporterList_Set(t *testing.T) {
 // once per call to Report, and that a nil error is never reported.
 func TestReporterList_Report(t *testing.T) {
 
+	original := reporters.slice()
+	t.Cleanup(func() { reporters.Set(original...) })
+
 	first := &countingPlugin{}
 	second := &countingPlugin{}
 
-	Plugins.Clear()
-	Plugins.Add(first)
-	Plugins.Add(second)
+	reporters.Clear()
+	reporters.Add(first)
+	reporters.Add(second)
 
 	Report(NotFound("location", "message"))
 	Report(NotFound("location", "message"))
@@ -111,7 +117,7 @@ func TestReporterList_Report(t *testing.T) {
 // every Report sees one complete generation.
 func TestReporterList_ConcurrentSetAndReport(t *testing.T) {
 
-	var list ReporterList
+	var list reporterList
 
 	first := &atomicCountingPlugin{}
 	second := &atomicCountingPlugin{}
@@ -161,7 +167,7 @@ func TestReporterList_ConcurrentSetAndReport(t *testing.T) {
 // entries to a torn append.  Run with -race.
 func TestReporterList_ConcurrentAdds(t *testing.T) {
 
-	var list ReporterList
+	var list reporterList
 
 	var waitGroup sync.WaitGroup
 
@@ -200,21 +206,21 @@ func (panickingPlugin) Report(error) {
 	panic("reporter failed")
 }
 
-// TestSetPlugins_Nil verifies that SetPlugins(nil) leaves an empty list that Report can use.
-func TestSetPlugins_Nil(t *testing.T) {
+// TestSetReporters_Nil verifies that SetReporters(nil) leaves an empty list that Report can use.
+func TestSetReporters_Nil(t *testing.T) {
 
-	original := Plugins.slice()
-	t.Cleanup(func() { Plugins.Set(original...) })
+	original := reporters.slice()
+	t.Cleanup(func() { reporters.Set(original...) })
 
-	SetPlugins(nil)
-	assert.Equal(t, 0, Plugins.Len())
+	SetReporters(nil)
+	assert.Equal(t, 0, reporters.Len())
 	assert.NotPanics(t, func() { Report(NotFound("location", "message")) })
 }
 
 // TestReporterList_NilReporter verifies that Set and Add leave nil reporters out of the list.
 func TestReporterList_NilReporter(t *testing.T) {
 
-	var list ReporterList
+	var list reporterList
 
 	first := &countingPlugin{}
 	second := &countingPlugin{}
@@ -236,7 +242,7 @@ func TestReporterList_NilReporter(t *testing.T) {
 // does not stop the reporters after it.
 func TestReporterList_TypedNilReporter(t *testing.T) {
 
-	var list ReporterList
+	var list reporterList
 	var typedNil *countingPlugin
 
 	last := &countingPlugin{}
@@ -250,22 +256,22 @@ func TestReporterList_TypedNilReporter(t *testing.T) {
 // panic the caller, and that the reporters after it still receive the error.
 func TestReport_PanickingReporter(t *testing.T) {
 
-	original := Plugins.slice()
-	t.Cleanup(func() { Plugins.Set(original...) })
+	original := reporters.slice()
+	t.Cleanup(func() { reporters.Set(original...) })
 
 	first := &countingPlugin{}
 	last := &countingPlugin{}
-	Plugins.Set(first, panickingPlugin{}, last)
+	reporters.Set(first, panickingPlugin{}, last)
 
 	assert.NotPanics(t, func() { Report(NotFound("location", "message")) })
 	assert.Equal(t, 1, first.count)
 	assert.Equal(t, 1, last.count)
 }
 
-// TestReporterList_NilList verifies that every method of a nil *ReporterList returns without panic.
+// TestReporterList_NilList verifies that every method of a nil *reporterList returns without panic.
 func TestReporterList_NilList(t *testing.T) {
 
-	var list *ReporterList
+	var list *reporterList
 
 	assert.NotPanics(t, func() {
 		list.Set(&countingPlugin{})
@@ -276,4 +282,101 @@ func TestReporterList_NilList(t *testing.T) {
 
 	assert.Equal(t, 0, list.Len())
 	assert.Empty(t, list.slice())
+}
+
+// TestReporters_ReturnsCopy verifies that Reporters returns the current list, and that
+// writing into the result does not change the published list.
+func TestReporters_ReturnsCopy(t *testing.T) {
+
+	original := Reporters()
+	t.Cleanup(func() { SetReporters(original...) })
+
+	first := &countingPlugin{}
+	second := &countingPlugin{}
+	SetReporters(first, second)
+
+	result := Reporters()
+	assert.Len(t, result, 2)
+	assert.Same(t, first, result[0])
+
+	result[0] = second
+	assert.Same(t, first, Reporters()[0])
+
+	SetReporters()
+	assert.Empty(t, Reporters())
+}
+
+// TestReporters_SaveAndRestore verifies the pattern that Reporters exists for:
+// a test replaces the list, and puts back what was there.
+func TestReporters_SaveAndRestore(t *testing.T) {
+
+	previous := Reporters()
+
+	SetReporters(&countingPlugin{})
+	SetReporters(previous...)
+
+	assert.Equal(t, previous, Reporters())
+}
+
+// TestReporterList_SetNotLostToAdd verifies that a Set racing an Add is never overwritten:
+// the list ends as [new] or [new, added], and the old reporter is gone.
+func TestReporterList_SetNotLostToAdd(t *testing.T) {
+
+	for range 20000 {
+
+		var list reporterList
+		oldReporter := &countingPlugin{}
+		newReporter := &countingPlugin{}
+		list.Set(oldReporter)
+
+		var waitGroup sync.WaitGroup
+
+		waitGroup.Go(func() { list.Add(&countingPlugin{}) })
+		waitGroup.Go(func() { list.Set(newReporter) })
+		waitGroup.Wait()
+
+		result := list.slice()
+
+		if !assert.False(t, containsReporter(result, oldReporter), "a Set was overwritten by an Add") {
+			return
+		}
+
+		if !assert.Same(t, newReporter, result[0]) {
+			return
+		}
+	}
+}
+
+// TestReporterList_ClearNotLostToAdd verifies that a Clear racing an Add is never overwritten:
+// the list ends empty or as [added], and the old reporter is gone.
+func TestReporterList_ClearNotLostToAdd(t *testing.T) {
+
+	for range 20000 {
+
+		var list reporterList
+		oldReporter := &countingPlugin{}
+		list.Set(oldReporter)
+
+		var waitGroup sync.WaitGroup
+
+		waitGroup.Go(func() { list.Add(&countingPlugin{}) })
+		waitGroup.Go(func() { list.Clear() })
+		waitGroup.Wait()
+
+		if !assert.False(t, containsReporter(list.slice(), oldReporter), "a Clear was overwritten by an Add") {
+			return
+		}
+	}
+}
+
+// containsReporter returns TRUE if the list contains this same reporter (compared by pointer).
+func containsReporter(list []Reporter, target *countingPlugin) bool {
+
+	for _, reporter := range list {
+		if reporter == Reporter(target) {
+			return true
+		}
+	}
+
+	return false
 }

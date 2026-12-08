@@ -27,11 +27,11 @@ func TestReportFunc(t *testing.T) {
 
 	// Swap in a counting plugin, restoring the global list afterwards so
 	// other tests are not affected.
-	original := Plugins.slice()
-	t.Cleanup(func() { Plugins.Set(original...) })
+	original := reporters.slice()
+	t.Cleanup(func() { reporters.Set(original...) })
 
 	counter := &countingPlugin{}
-	Plugins.Set(counter)
+	reporters.Set(counter)
 
 	// ReportFunc should report the error returned by the function
 	ReportFunc(func() error {
@@ -48,11 +48,11 @@ func TestReportFunc(t *testing.T) {
 
 func TestReportFunc_Nil(t *testing.T) {
 
-	original := Plugins.slice()
-	t.Cleanup(func() { Plugins.Set(original...) })
+	original := reporters.slice()
+	t.Cleanup(func() { reporters.Set(original...) })
 
 	counter := &countingPlugin{}
-	Plugins.Set(counter)
+	reporters.Set(counter)
 
 	// A nil function is skipped, and nothing is reported
 	var fn func() error

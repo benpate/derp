@@ -11,26 +11,16 @@ type Reporter interface {
 	Report(error)
 }
 
-// ReporterList is a concurrency-safe registry of Reporters, which are called in succession
-// whenever the Report() function is called.
-//
-// Readers never lock: Report loads the current list with a single atomic read, so error
-// reporting stays wait-free no matter how often the list changes.  Writers publish a NEW list
-// with one atomic store -- a published list is never modified in place -- which makes it safe
-// to reconfigure reporters at runtime (for example, when a server reloads its logging
-// configuration) while other goroutines are mid-Report.
-//
-// RULE: To replace the whole list at runtime, use Set -- it swaps once, so there is never a
-// moment with no reporters.  A Clear-then-Add sequence is also safe, but it opens a brief
-// window where errors reported by other goroutines reach an empty list and vanish.
-type ReporterList struct {
+// reporterList is a concurrency-safe list of Reporters. Readers never lock, and every writer
+// takes the lock and publishes a new list with one atomic store.
+type reporterList struct {
 	lock      sync.Mutex                 // serializes writers; readers never take it
 	reporters atomic.Pointer[[]Reporter] // the current, immutable list
 }
 
 // Set replaces the entire list with the provided reporters in a single atomic swap.
 // A nil reporter is left out of the list.
-func (list *ReporterList) Set(reporters ...Reporter) {
+func (list *reporterList) Set(reporters ...Reporter) {
 
 	if list == nil {
 		return
@@ -46,12 +36,15 @@ func (list *ReporterList) Set(reporters ...Reporter) {
 		}
 	}
 
+	// RULE: Every writer takes the lock, or this store can land inside an Add and be lost.
+	list.lock.Lock()
+	defer list.lock.Unlock()
+
 	list.reporters.Store(&value)
 }
 
-// Add appends a new reporter to this list.  This lets the developer configure
-// and append additional reporters during initialization.  A nil reporter is not added.
-func (list *ReporterList) Add(reporter Reporter) {
+// Add appends a new reporter to this list.  A nil reporter is not added.
+func (list *reporterList) Add(reporter Reporter) {
 
 	if (list == nil) || (reporter == nil) {
 		return
@@ -71,26 +64,27 @@ func (list *ReporterList) Add(reporter Reporter) {
 	list.reporters.Store(&value)
 }
 
-// Clear removes all reporters from this list.  It is useful for removing the library
-// default JSON reporter from the list, in the event that you don't want to report
-// errors to the console.
-func (list *ReporterList) Clear() {
+// Clear removes all reporters from this list.
+func (list *reporterList) Clear() {
 
 	if list == nil {
 		return
 	}
 
+	list.lock.Lock()
+	defer list.lock.Unlock()
+
 	list.reporters.Store(&[]Reporter{})
 }
 
 // Len returns the number of reporters currently in this list.
-func (list *ReporterList) Len() int {
+func (list *reporterList) Len() int {
 	return len(list.slice())
 }
 
 // slice returns the current, immutable list of reporters.  Callers may range it freely --
 // it will never change -- but must NEVER write into it.
-func (list *ReporterList) slice() []Reporter {
+func (list *reporterList) slice() []Reporter {
 
 	// A nil list is empty
 	if list == nil {
@@ -101,13 +95,13 @@ func (list *ReporterList) slice() []Reporter {
 		return *value
 	}
 
-	// A zero-value ReporterList is usable, and empty.  This returns an empty (not nil)
+	// A zero-value reporterList is usable, and empty.  This returns an empty (not nil)
 	// slice so that the return value is always safe to range, index-check, and re-slice.
 	return []Reporter{}
 }
 
 // report sends the error to every reporter in this list.
-func (list *ReporterList) report(err error) {
+func (list *reporterList) report(err error) {
 
 	// The loaded list is immutable, so this range is safe against concurrent Set/Add/Clear.
 	for _, reporter := range list.slice() {

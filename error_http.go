@@ -18,7 +18,8 @@ type HTTPError struct {
 	WrappedValue error `json:"innerError,omitempty"` // An underlying error object used to identify the root cause of this error.
 }
 
-// NewHTTPError creates a new HTTPError object from the given request and response
+// NewHTTPError records a failed transaction. It reads up to 4 KB of the response body and replaces
+// response.Body with a reader that replays those bytes first, so the caller still reads it all and closes it.
 func NewHTTPError(request *http.Request, response *http.Response) HTTPError {
 
 	result := HTTPError{}
@@ -100,8 +101,8 @@ type replayBody struct {
 	io.Closer
 }
 
-// WrapHTTPError creates a new HTTPError object from the given request/response
-// and wraps an existing error, redacting the URL of a *url.Error the same way.
+// WrapHTTPError records a failed transaction as NewHTTPError does, and wraps an existing
+// error, redacting the URL of a *url.Error the same way.
 func WrapHTTPError(err error, request *http.Request, response *http.Response) HTTPError {
 
 	result := NewHTTPError(request, response)

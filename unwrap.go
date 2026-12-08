@@ -25,6 +25,8 @@ func Unwrap(err error) error {
 
 // UnwrapHTTPError unwraps the provided error, returning the first HTTPError found in the chain.
 // If no HTTPError is found, this function returns nil.
+//
+// Deprecated: use errors.As, or errors.AsType[derp.HTTPError], which also search joined errors.
 func UnwrapHTTPError(err error) *HTTPError {
 
 	// Handle nil cases immediately

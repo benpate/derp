@@ -7,6 +7,8 @@ import (
 	"net/http"
 	"strconv"
 	"time"
+
+	"github.com/benpate/redact"
 )
 
 // HTTPError wraps a standard derp.Error, including additional data about a failed HTTP transaction
@@ -28,11 +30,11 @@ func NewHTTPError(request *http.Request, response *http.Response) HTTPError {
 
 		result.Request = HTTPRequestReport{
 			Method: request.Method,
-			Header: RedactHeader(request.Header),
+			Header: redact.Header(request.Header),
 		}
 
-		// A Request is not guaranteed to have a URL, and redactURL reports a nil one as ""
-		result.Request.URL = redactURL(request.URL)
+		// A Request is not guaranteed to have a URL, and redact.URL reports a nil one as ""
+		result.Request.URL = redact.URL(request.URL)
 	}
 
 	if response != nil {
@@ -42,7 +44,7 @@ func NewHTTPError(request *http.Request, response *http.Response) HTTPError {
 		result.Response = HTTPResponseReport{
 			StatusCode:    response.StatusCode,
 			Status:        response.Status,
-			Header:        RedactHeader(response.Header),
+			Header:        redact.Header(response.Header),
 			Body:          body,
 			BodyTruncated: truncated,
 		}
@@ -106,7 +108,7 @@ type replayBody struct {
 func WrapHTTPError(err error, request *http.Request, response *http.Response) HTTPError {
 
 	result := NewHTTPError(request, response)
-	result.WrappedValue = redactURLError(err)
+	result.WrappedValue = redact.URLError(err)
 
 	return result
 }

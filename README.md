@@ -112,6 +112,15 @@ The package includes a default reporter.  At startup, pass any objects that impl
 * [`derp-mongo`](https://github.com/EmissarySocial/emissary/tree/main/tools/derp-mongo) writes error reports to a MongoDB database (part of Emissary)
 * [`derp-zerolog`](https://github.com/benpate/derp-zerolog) writes error reports to the [zerolog](https://github.com/rs/zerolog) logging package
 
+## Checking Your Calls
+
+Two mistakes compile without complaint: a `location` that names the wrong function, and an option written without its parentheses. [`derp-lint`](cmd/derp-lint/README.md) reports both, and corrects them with `-fix`.
+
+```sh
+go install github.com/benpate/derp/cmd/derp-lint@latest
+derp-lint ./...
+```
+
 ## Pull Requests Welcome
 
 Original versions of this library have been used in production on commercial applications for years, and the extra data collection has been a tremendous help for everyone involved.

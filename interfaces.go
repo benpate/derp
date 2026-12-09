@@ -8,11 +8,11 @@ type DetailsGetter interface {
 	GetDetails() []any
 }
 
-// ErrorCodeGetter interface wraps the GetErrorCode method, which returns a numeric, application-specific code that references this error
+// ErrorCodeGetter interface wraps the GetErrorCode method, which returns the HTTP status code of this error
 type ErrorCodeGetter interface {
 
-	// GetErrorCode returns a numeric, application-specific code that references this error.
-	// HTTP status codes are recommended, but not required
+	// GetErrorCode returns the HTTP status code of this error.  The Is functions, and any
+	// handler that writes the code to a response, depend on it being a real status.
 	GetErrorCode() int
 }
 

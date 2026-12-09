@@ -24,8 +24,8 @@ func (err encodedError) MarshalJSON() ([]byte, error) {
 	return err, nil
 }
 
-// MarshalJSON implements json.Marshaler.  A detail that cannot be encoded is written as its
-// type name, and a wrapped error with no JSON form is written as its message.
+// MarshalJSON implements json.Marshaler.  The field names are stable, because stored reports are read later.
+// A detail that cannot be encoded is written as its type name, and a wrapped error with no JSON form as its message.
 func (err Error) MarshalJSON() ([]byte, error) {
 
 	// A type with no methods encodes from the struct tags, and does not call this method again

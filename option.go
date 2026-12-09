@@ -2,8 +2,8 @@ package derp
 
 import "time"
 
-// Option defines a function that modifies a derp.Error.
-// A nil Option is skipped: it is not called, and it is not stored as a detail.
+// Option modifies a derp.Error.  Pass one among the details of a constructor or of Wrap, and it is
+// applied instead of being stored as a detail.  A nil Option is skipped.
 type Option func(*Error)
 
 // applyDetails calls each Option in the list, and appends every other value to Details.

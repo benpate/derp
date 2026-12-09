@@ -33,7 +33,8 @@ func IsConflict(err error) bool {
 	return ErrorCode(err) == codeConflictError
 }
 
-// IsNotFound returns TRUE if this is a 404 (Not Found) error.
+// IsNotFound returns TRUE if this is a 404 (Not Found) error, or if its message is a bare "not found",
+// which is how many database drivers report a missing record.
 func IsNotFound(err error) bool {
 
 	if ErrorCode(err) == codeNotFoundError {
@@ -48,7 +49,8 @@ func IsGone(err error) bool {
 	return (ErrorCode(err) == codeGoneError)
 }
 
-// IsNotFoundOrGone returns TRUE if this is a 404 (Not Found) or 410 (Gone) error.
+// IsNotFoundOrGone returns TRUE if this is a 404 (Not Found) or 410 (Gone) error,
+// or if its message is a bare "not found", as IsNotFound does.
 func IsNotFoundOrGone(err error) bool {
 
 	switch ErrorCode(err) {

@@ -2,8 +2,8 @@ package derp
 
 import "time"
 
-// Wrap encapsulates an existing derp.Error, and is guaranteed to return a "Not Nil" value.
-// This function ALWAYS returns a non-nil error value.
+// Wrap returns a new error that wraps the inner one, and is never nil, even for a nil inner error.
+// It returns `error`, not `Error`, so that it and WrapIf can stand in for one another.
 func Wrap(inner error, location string, message string, details ...any) error {
 
 	// double nil check to make nilaway happy.  NotNil also catches typed-nil
@@ -36,8 +36,8 @@ func Wrap(inner error, location string, message string, details ...any) error {
 	return result
 }
 
-// WrapIf returns a wrapped error if the inner error is not nil.
-// If the inner error is nil, then this function returns nil.
+// WrapIf returns Wrap's result for a non-nil inner error, and nil for a nil one.
+// It returns `error`, not `Error`, because a struct value cannot be nil.
 func WrapIf(inner error, location string, message string, details ...any) error {
 
 	// If the inner error is nil, then the wrapped error is nil, too.

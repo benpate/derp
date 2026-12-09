@@ -5,11 +5,11 @@ import "time"
 // Error represents a runtime error: a numeric code, a location, a message, and an optional wrapped error.
 // It is not comparable. Using == on two Errors panics, so test an error with errors.Is or the Is functions.
 type Error struct {
-	Code         int           `json:"code"`                 // Numeric error code (such as an HTTP status code) to report to the client.
+	Code         int           `json:"code"`                 // HTTP status code to report to the client.
 	Location     string        `json:"location"`             // Function name (or other location description) of where the error occurred
 	Message      string        `json:"message"`              // Primary (top-level) error message for this error
 	URL          string        `json:"url,omitempty"`        // URL to a web page with more information about this error
-	Details      []any         `json:"details,omitempty"`    // Additional information related to this error message, such as parameters to the function that caused the error.
+	Details      []any         `json:"details,omitempty"`    // Additional information, such as the arguments of the function that failed.  An Option passed as a detail is applied, not stored.
 	RetryAfter   time.Duration `json:"retryAfter,omitempty"` // How long to wait before trying again, in nanoseconds.  Zero means that this error names no wait.
 	Timestamp    int64         `json:"timestamp"`            // Unix Epoch timestamp of the date/time when this error was created
 	WrappedValue error         `json:"innerError,omitempty"` // An underlying error object used to identify the root cause of this error.
@@ -48,8 +48,8 @@ func (err Error) IsZero() bool {
 	return true
 }
 
-// Error implements the Error interface, which allows derp.Error objects to be
-// used anywhere a standard error is used.
+// Error implements the error interface.  It returns the location and the message for a person
+// to read; the format may change, so read the parts with Location and Message instead of parsing it.
 func (err Error) Error() string {
 	return err.Location + ": " + err.Message
 }

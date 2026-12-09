@@ -5,9 +5,12 @@ import (
 	"sync/atomic"
 )
 
-// Reporter wraps the "Report" method, which reports a derp error to an external
-// source. A Reporter handles its own failures; if it panics, Report recovers and discards the panic.
+// Reporter sends an error to an outside destination, such as a log or a database.
+// It handles its own failures: derp.Report recovers and discards a panic, and reports nothing about it.
 type Reporter interface {
+
+	// Report records one error.  It runs on the goroutine that called derp.Report, and from many
+	// goroutines at once, so it must be safe for concurrent use and must return quickly.
 	Report(error)
 }
 

@@ -1,4 +1,3 @@
-// Package derp provides a standardized way to create and manage errors in Go applications.
 package derp
 
 import (
@@ -10,102 +9,85 @@ import (
  * New Derp
  ******************************************/
 
-// BadRequest returns a (400) Bad Request error
-// which indicates that the request is not properly formatted.
+// BadRequest returns a 400 (Bad Request) error: the request is not properly formatted.
 // https://www.rfc-editor.org/rfc/rfc9110.html#name-400-bad-request
 func BadRequest(location string, message string, details ...any) Error {
 	return newError(codeBadRequestError, location, message, details...)
 }
 
-// Unauthorized returns a (401) Unauthorized error
-// which indicates that the request requires user authentication.
+// Unauthorized returns a 401 (Unauthorized) error: the request requires user authentication.
 // https://www.rfc-editor.org/rfc/rfc9110.html#name-401-unauthorized
 func Unauthorized(location string, message string, details ...any) Error {
 	return newError(codeUnauthorizedError, location, message, details...)
 }
 
-// Forbidden returns a (403) Forbidden error
-// which indicates that the current user does not have permissions to access the requested resource.
+// Forbidden returns a 403 (Forbidden) error: the current user may not access the requested resource.
 // https://www.rfc-editor.org/rfc/rfc9110.html#name-403-forbidden
 func Forbidden(location string, message string, details ...any) Error {
 	return newError(codeForbiddenError, location, message, details...)
 }
 
-// NotFound returns a (404) Not Found error
-// which indicates that the requested resource does not exist,
-// such as when database query returns "not found"
+// NotFound returns a 404 (Not Found) error: the requested resource does not exist.
 // https://www.rfc-editor.org/rfc/rfc9110.html#name-404-not-found
 func NotFound(location string, message string, details ...any) Error {
 	return newError(codeNotFoundError, location, message, details...)
 }
 
-// Gone returns a (410) Gone error
-// which indicates that the resource requested is no longer available and will not be available again.
+// Gone returns a 410 (Gone) error: the resource is no longer available and will not be available again.
 // https://www.rfc-editor.org/rfc/rfc9110.html#name-410-gone
 func Gone(location string, message string, details ...any) Error {
 	return newError(codeGoneError, location, message, details...)
 }
 
-// Teapot returns a (418) I'm a Teapot error
-// which indicates that the server is a teapot that cannot serve HTTP requests.
+// Teapot returns a 418 (I'm a Teapot) error: the server is a teapot that cannot serve HTTP requests.
 // https://www.rfc-editor.org/rfc/rfc7168.html#name-418-im-a-teapot
-// https://en.wikipedia.org/wiki/List_of_HTTP_status_codes#418
 func Teapot(location string, message string, details ...any) Error {
 	return newError(codeTeapotError, location, message, details...)
 }
 
-// MisdirectedRequest returns a (421) Misdirected Request error.
-// which indicates that the request was made to the wrong server; that server is not able to produce a response.
+// MisdirectedRequest returns a 421 (Misdirected Request) error: the request reached a server that cannot answer it.
 // https://www.rfc-editor.org/rfc/rfc9110.html#name-421-misdirected-request
 func MisdirectedRequest(location string, message string, details ...any) Error {
 	return newError(codeMisdirectedRequestError, location, message, details...)
 }
 
-// Conflict returns a (409) Conflict error
-// which indicates that the request conflicts with the current state of the target resource,
-// such as a write that violates a unique constraint.
+// Conflict returns a 409 (Conflict) error: the request conflicts with the resource, such as a write that violates a unique constraint.
 // https://www.rfc-editor.org/rfc/rfc9110.html#name-409-conflict
 func Conflict(location string, message string, details ...any) Error {
 	return newError(codeConflictError, location, message, details...)
 }
 
-// Validation returns a (422) Validation error
-// which indicates that the request contains invalid data.
+// Validation returns a 422 (Validation) error: the request contains invalid data.  It takes no location.
 // https://www.rfc-editor.org/rfc/rfc9110.html#name-422-unprocessable-content
 func Validation(message string, details ...any) Error {
 	return newError(codeValidationError, "", message, details...)
 }
 
-// TooManyRequests returns a (429) Too Many Requests error
-// which indicates that the caller must wait before trying again.  Name the wait with WithRetryAfter.
+// TooManyRequests returns a 429 (Too Many Requests) error: the caller must wait before trying again.  Name the wait with WithRetryAfter.
 // https://www.rfc-editor.org/rfc/rfc6585.html#section-4
 func TooManyRequests(location string, message string, details ...any) Error {
 	return newError(codeTooManyRequestsError, location, message, details...)
 }
 
-// Internal returns a (500) Internal Server Error
-// which represents a generic error message, given when an unexpected condition was encountered and no more specific message is suitable.
+// Internal returns a 500 (Internal Server Error): an unexpected condition that no more specific code describes.
 // https://www.rfc-editor.org/rfc/rfc9110.html#name-500-internal-server-error
 func Internal(location string, message string, details ...any) Error {
 	return newError(codeInternalError, location, message, details...)
 }
 
-// NotImplemented returns a (501) Not Implemented error
-// which indicates that the server does not support the functionality required to fulfill the request.
+// NotImplemented returns a 501 (Not Implemented) error: the server does not support what the request needs.
 // https://www.rfc-editor.org/rfc/rfc9110.html#name-501-not-implemented
 func NotImplemented(location string, message string, details ...any) Error {
 	return newError(codeNotImplementedError, location, message, details...)
 }
 
-// BadGateway returns a (502) Bad Gateway error
-// which indicates that an upstream server returned an invalid response.
+// BadGateway returns a 502 (Bad Gateway) error: an upstream server returned an invalid response.
 // https://www.rfc-editor.org/rfc/rfc9110.html#name-502-bad-gateway
 func BadGateway(location string, message string, details ...any) Error {
 	return newError(codeBadGatewayError, location, message, details...)
 }
 
-// Timeout returns a (524) Timeout error
-// which indicates that the request took longer than an internal timeout threshold
+// Timeout returns a 524 (Timeout) error: the request took longer than an internal timeout threshold.
 // https://http.dev/524
 func Timeout(location string, message string, details ...any) Error {
 	return newError(codeTimeout, location, message, details...)
@@ -146,9 +128,8 @@ func Message(err error) string {
 	return err.Error()
 }
 
-// ErrorCode returns an error code for any error.  It reads the code from the outermost value
-// in the chain that matches the ErrorCodeGetter interface, and assigns a generic "Internal
-// Server Error" code 500 when no value in the chain carries one.
+// ErrorCode returns the HTTP status code of any error: the code of the outermost error in the chain
+// that has one, 500 when none does, and zero for a nil error.
 func ErrorCode(err error) int {
 
 	// double nil check to make nilaway happy
@@ -271,7 +252,8 @@ func Timestamp(err error) int64 {
 	return 0
 }
 
-// Details retrieves the best-fit error details for any type of error
+// Details returns the details of any error, or nil when it has none.
+// The result is the error's own slice, so the caller must not modify it.
 func Details(err error) []any {
 
 	// double nil check to make nilaway happy

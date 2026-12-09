@@ -1,7 +1,7 @@
 package derp
 
-// Report takes ANY error (hopefully a derp error) and attempts to report it
-// via all configured error reporting mechanisms.  A reporter that panics is skipped.
+// Report sends a non-nil error to every configured Reporter, and waits for each one to return.
+// A reporter that panics is skipped.
 func Report(err error) {
 
 	// If the error is NOT nil, then send "Report" to each installed reporter.
@@ -10,9 +10,8 @@ func Report(err error) {
 	}
 }
 
-// ReportFunc executes the provided function and reports any error that occurs.
-// This is useful with `defer` statements, preventing the underlying function
-// from being executed before the deferred call. A nil function is skipped.
+// ReportFunc calls the function and reports the error that it returns.  A nil function is skipped.
+// Use it with `defer`, which would otherwise call the function before the deferred Report runs.
 func ReportFunc(fn func() error) {
 
 	if fn == nil {

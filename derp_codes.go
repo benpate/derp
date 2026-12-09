@@ -132,7 +132,7 @@ func IsTimeoutError(err error) bool {
 	}
 
 	// The standard library marks its own timeouts this way, context.DeadlineExceeded included
-	var reporter TimeoutReporter
+	var reporter timeoutReporter
 
 	if errors.As(err, &reporter) {
 		return reporter.Timeout()

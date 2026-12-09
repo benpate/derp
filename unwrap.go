@@ -1,5 +1,7 @@
 package derp
 
+import "errors"
+
 // RootCause digs into the error stack and returns the original error
 // that caused the DERP.  This is an alias for the Unwrap() function.
 func RootCause(err error) error {
@@ -10,13 +12,9 @@ func RootCause(err error) error {
 // that caused the DERP
 func Unwrap(err error) error {
 
-	// If this error can be "unwrapped" then dig deeper into the chain
-	if unwrapper, ok := err.(Unwrapper); ok {
-
-		// Try to unwrap the error.  If it is a not-Nil result, then keep digging
-		if next := unwrapper.Unwrap(); NotNil(next) {
-			return Unwrap(next)
-		}
+	// If this error can be "unwrapped" to a not-Nil result, then keep digging
+	if next := errors.Unwrap(err); NotNil(next) {
+		return Unwrap(next)
 	}
 
 	// Fall through means that there is nothing left to unwrap.  Return the current error
@@ -44,12 +42,11 @@ func UnwrapHTTPError(err error) *HTTPError {
 	case *HTTPError:
 		return typed
 
-	// If possible, unwrap the error and keep digging.
-	case Unwrapper:
-		if next := typed.Unwrap(); NotNil(next) {
-			return UnwrapHTTPError(next)
-		}
+	}
 
+	// If possible, unwrap the error and keep digging.
+	if next := errors.Unwrap(err); NotNil(next) {
+		return UnwrapHTTPError(next)
 	}
 
 	// Fall through means that we can't find an HTTP error in this stack.

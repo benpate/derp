@@ -143,6 +143,6 @@ func TestWrap_PointerToError(t *testing.T) {
 	inner := NotFound("inner-location", "inner-message")
 	wrapped := Wrap(&inner, "outer-location", "outer-message")
 
-	require.Empty(t, AsError(wrapped).Details)
+	require.Empty(t, Details(wrapped))
 	require.Equal(t, codeNotFoundError, ErrorCode(wrapped))
 }

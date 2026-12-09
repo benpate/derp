@@ -104,80 +104,6 @@ func Timeout(location string, message string, details ...any) Error {
 	return newError(codeTimeout, location, message, details...)
 }
 
-/******************************************
- * Deprecated Derp (for backward compatibility)
- ******************************************/
-
-// BadRequestError returns a (400) Bad Request error.
-//
-// Deprecated: use BadRequest() instead.
-func BadRequestError(location string, message string, details ...any) Error {
-	return newError(codeBadRequestError, location, message, details...)
-}
-
-// UnauthorizedError returns a (401) Unauthorized error.
-//
-// Deprecated: use Unauthorized() instead.
-func UnauthorizedError(location string, message string, details ...any) Error {
-	return newError(codeUnauthorizedError, location, message, details...)
-}
-
-// ForbiddenError returns a (403) Forbidden error.
-//
-// Deprecated: use Forbidden() instead.
-func ForbiddenError(location string, message string, details ...any) Error {
-	return newError(codeForbiddenError, location, message, details...)
-}
-
-// MisdirectedRequestError returns a (421) Misdirected Request error.
-//
-// Deprecated: use MisdirectedRequest() instead.
-func MisdirectedRequestError(location string, message string, details ...any) Error {
-	return newError(codeMisdirectedRequestError, location, message, details...)
-}
-
-// NotFoundError returns a (404) Not Found error.
-//
-// Deprecated: use NotFound() instead.
-func NotFoundError(location string, message string, details ...any) Error {
-	return newError(codeNotFoundError, location, message, details...)
-}
-
-// TeapotError returns a (418) I'm a Teapot error.
-//
-// Deprecated: use Teapot() instead.
-func TeapotError(location string, message string, details ...any) Error {
-	return newError(codeTeapotError, location, message, details...)
-}
-
-// TimeoutError returns a (524) Timeout error.
-//
-// Deprecated: use Timeout() instead.
-func TimeoutError(location string, message string, details ...any) Error {
-	return newError(codeTimeout, location, message, details...)
-}
-
-// ValidationError returns a (422) Validation error.
-//
-// Deprecated: use Validation() instead.
-func ValidationError(message string, details ...any) Error {
-	return newError(codeValidationError, "", message, details...)
-}
-
-// InternalError returns a (500) Internal Server Error.
-//
-// Deprecated: use Internal() instead.
-func InternalError(location string, message string, details ...any) Error {
-	return newError(codeInternalError, location, message, details...)
-}
-
-// NotImplementedError returns a (501) Not Implemented error.
-//
-// Deprecated: use NotImplemented() instead, which takes a message.
-func NotImplementedError(location string, details ...any) Error {
-	return newError(codeNotImplementedError, location, "Not Implemented", details...)
-}
-
 // newError returns a new Error object
 func newError(code int, location string, message string, details ...any) Error {
 
@@ -331,10 +257,8 @@ func RootMessage(err error) string {
 	}
 
 	// Prefer the deepest non-empty message found further down the chain.
-	if unwrapper, isUnwrapper := err.(Unwrapper); isUnwrapper {
-		if rootMessage := RootMessage(unwrapper.Unwrap()); rootMessage != "" {
-			return rootMessage
-		}
+	if rootMessage := RootMessage(errors.Unwrap(err)); rootMessage != "" {
+		return rootMessage
 	}
 
 	return Message(err)
@@ -350,10 +274,8 @@ func RootLocation(err error) string {
 	}
 
 	// Prefer the deepest non-empty location found further down the chain.
-	if unwrapper, isUnwrapper := err.(Unwrapper); isUnwrapper {
-		if rootLocation := RootLocation(unwrapper.Unwrap()); rootLocation != "" {
-			return rootLocation
-		}
+	if rootLocation := RootLocation(errors.Unwrap(err)); rootLocation != "" {
+		return rootLocation
 	}
 
 	return Location(err)

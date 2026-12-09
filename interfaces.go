@@ -29,9 +29,10 @@ type MessageGetter interface {
 	GetMessage() string
 }
 
-// RetryAfterGetter interface wraps the GetRetryAfter method, which returns the number of seconds to wait before retrying the operation that caused this error
+// RetryAfterGetter interface wraps the GetRetryAfter method, which returns how long to wait before retrying the operation that caused this error
 type RetryAfterGetter interface {
-	// GetRetryAfter returns the number of seconds to wait before retrying the operation that caused this error.
+	// GetRetryAfter returns how long to wait before retrying the operation that caused this error.
+	// Zero means that the error names no wait, and RetryAfter then gives its default.
 	GetRetryAfter() time.Duration
 }
 

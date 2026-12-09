@@ -193,25 +193,25 @@ func TestHTTPError_Interface(t *testing.T) {
 
 func TestHTTPError_GetRetryAfter_Default(t *testing.T) {
 
-	// With no recognized headers, GetRetryAfter names no wait, and RetryAfter gives the default.
+	// With no recognized headers, GetRetryAfter and RetryAfter both give the default.
 	err := HTTPError{
 		Response: HTTPResponseReport{StatusCode: 429},
 	}
-	require.Equal(t, time.Duration(0), err.GetRetryAfter())
+	require.Equal(t, time.Minute, err.GetRetryAfter())
 	require.Equal(t, time.Minute, RetryAfter(err))
 }
 
 func TestHTTPError_GetRetryAfter_InvalidValue(t *testing.T) {
 
 	// A header value that is neither an integer nor a timestamp is ignored,
-	// so GetRetryAfter names no wait, and RetryAfter gives the default.
+	// so GetRetryAfter and RetryAfter both give the default.
 	err := HTTPError{
 		Response: HTTPResponseReport{
 			StatusCode: 429,
 			Header:     http.Header{"Retry-After": []string{"not-a-number"}},
 		},
 	}
-	require.Equal(t, time.Duration(0), err.GetRetryAfter())
+	require.Equal(t, time.Minute, err.GetRetryAfter())
 	require.Equal(t, time.Minute, RetryAfter(err))
 }
 
@@ -252,7 +252,7 @@ func TestNewHTTPError_NilBoth(t *testing.T) {
 	require.Equal(t, "", result.Request.URL)
 	require.Equal(t, "", result.Response.Status)
 	require.Equal(t, 0, result.GetErrorCode())
-	require.Equal(t, time.Duration(0), result.GetRetryAfter())
+	require.Equal(t, time.Minute, result.GetRetryAfter())
 	require.Nil(t, result.Unwrap())
 }
 
@@ -285,7 +285,7 @@ func FuzzGetRetryAfter(f *testing.F) {
 }
 
 // TestHTTPError_GetRetryAfter_NegativeSeconds confirms that a negative delay-seconds
-// value is clamped to zero, instead of reporting a wait that runs backwards.
+// value is read as no wait, instead of reporting a wait that runs backwards.
 func TestHTTPError_GetRetryAfter_NegativeSeconds(t *testing.T) {
 
 	err := HTTPError{
@@ -294,11 +294,12 @@ func TestHTTPError_GetRetryAfter_NegativeSeconds(t *testing.T) {
 		},
 	}
 
-	require.Equal(t, time.Duration(0), err.GetRetryAfter())
+	require.Equal(t, time.Duration(0), namedRetryAfterHeader(err.Response.Header))
+	require.Equal(t, defaultRetryAfter, err.GetRetryAfter())
 }
 
 // TestHTTPError_GetRetryAfter_ExpiredTimestamp confirms that a reset time in the past
-// is clamped to zero, because the rate limit has already reset.
+// is read as no wait, because the rate limit has already reset.
 func TestHTTPError_GetRetryAfter_ExpiredTimestamp(t *testing.T) {
 
 	timestamp := time.Now().Add(-1 * time.Hour).Format(time.RFC3339)
@@ -309,7 +310,8 @@ func TestHTTPError_GetRetryAfter_ExpiredTimestamp(t *testing.T) {
 		},
 	}
 
-	require.Equal(t, time.Duration(0), err.GetRetryAfter())
+	require.Equal(t, time.Duration(0), namedRetryAfterHeader(err.Response.Header))
+	require.Equal(t, defaultRetryAfter, err.GetRetryAfter())
 }
 
 // TestHTTPError_GetRetryAfter_RFC850 confirms that RFC850 dates -- one of the three
@@ -342,8 +344,8 @@ func TestHTTPError_GetRetryAfter_ANSIC(t *testing.T) {
 	require.Equal(t, 120*time.Second, err.GetRetryAfter().Truncate(time.Second))
 }
 
-// TestHTTPError_GetRetryAfter_Bounded verifies that no header value produces a wait outside zero to 24 hours.
-func TestHTTPError_GetRetryAfter_Bounded(t *testing.T) {
+// TestNamedRetryAfterHeader_Bounded verifies that no header value produces a wait outside zero to 24 hours.
+func TestNamedRetryAfterHeader_Bounded(t *testing.T) {
 
 	now := time.Now().Unix()
 	epoch := func(offset int64) string { return strconv.FormatInt(now+offset, 10) }
@@ -382,7 +384,7 @@ func TestHTTPError_GetRetryAfter_Bounded(t *testing.T) {
 				},
 			}
 
-			actual := httpError.GetRetryAfter()
+			actual := namedRetryAfterHeader(httpError.Response.Header)
 
 			// A Unix time is measured against the clock, so allow the test two seconds to run
 			require.InDelta(t, test.expected.Seconds(), actual.Seconds(), 2)
@@ -434,12 +436,13 @@ func TestHTTPError_GetDetails(t *testing.T) {
 	require.Equal(t, err.Response, details[1])
 }
 
-// TestParseRetryAfter confirms that the header parser is usable without building an HTTPError.
+// TestParseRetryAfter confirms that the header parser is usable without building an HTTPError,
+// and that it gives the same default as RetryAfter when the headers name no wait.
 func TestParseRetryAfter(t *testing.T) {
 
 	// no headers at all, including a nil map
-	require.Equal(t, time.Duration(0), ParseRetryAfter(nil))
-	require.Equal(t, time.Duration(0), ParseRetryAfter(http.Header{}))
+	require.Equal(t, defaultRetryAfter, ParseRetryAfter(nil))
+	require.Equal(t, defaultRetryAfter, ParseRetryAfter(http.Header{}))
 
 	// a count of seconds
 	require.Equal(t, 30*time.Second, ParseRetryAfter(http.Header{"Retry-After": []string{"30"}}))
@@ -448,8 +451,13 @@ func TestParseRetryAfter(t *testing.T) {
 	both := http.Header{"Retry-After": []string{"30"}, "X-Ratelimit-Reset": []string{"90"}}
 	require.Equal(t, 30*time.Second, ParseRetryAfter(both))
 
-	// a value that cannot be read names no wait
-	require.Equal(t, time.Duration(0), ParseRetryAfter(http.Header{"Retry-After": []string{"soon"}}))
+	// a value that cannot be read names no wait, and neither does a wait of zero
+	require.Equal(t, defaultRetryAfter, ParseRetryAfter(http.Header{"Retry-After": []string{"soon"}}))
+	require.Equal(t, defaultRetryAfter, ParseRetryAfter(http.Header{"Retry-After": []string{"0"}}))
+
+	// the same headers give the same wait through an error
+	none := HTTPError{Response: HTTPResponseReport{StatusCode: 429}}
+	require.Equal(t, ParseRetryAfter(none.Response.Header), RetryAfter(none))
 
 	// the result is bounded
 	require.Equal(t, maxRetryAfter, ParseRetryAfter(http.Header{"Retry-After": []string{"999999"}}))

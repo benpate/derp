@@ -168,16 +168,29 @@ func (err HTTPError) Unwrap() error {
  * HTTP-Specific Helper Methods
  *****************************************/
 
-// GetRetryAfter returns the wait that the response headers name, as ParseRetryAfter reads it.
-// It returns zero when they name none.
+// GetRetryAfter returns how long to wait before trying again, as ParseRetryAfter reads it
+// from the response headers: the wait they name, or one minute when they name none.
 func (err HTTPError) GetRetryAfter() time.Duration {
 	return ParseRetryAfter(err.Response.Header)
 }
 
-// ParseRetryAfter returns the wait named by `Retry-After`, `X-Ratelimit-Reset`, or `X-Rate-Limit-Reset`,
+// ParseRetryAfter returns how long to wait before trying again: the wait that the headers name,
+// or one minute when they name none, as RetryAfter does for an error.  It is never over 24 hours.
+func ParseRetryAfter(header http.Header) time.Duration {
+
+	if wait := namedRetryAfterHeader(header); wait > 0 {
+		return wait
+	}
+
+	// RULE: The same default as RetryAfter, and for a wait of zero too, so that a host
+	// that always answers "retry now" cannot make its caller spin.
+	return defaultRetryAfter
+}
+
+// namedRetryAfterHeader returns the wait named by `Retry-After`, `X-Ratelimit-Reset`, or `X-Rate-Limit-Reset`,
 // or zero when no header names one.  The headers are not trusted, so the result is never over 24 hours.
 // https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Status/429
-func ParseRetryAfter(header http.Header) time.Duration {
+func namedRetryAfterHeader(header http.Header) time.Duration {
 
 	// List of headers that might contain retry-after information
 	headers := []string{

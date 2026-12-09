@@ -27,7 +27,7 @@ func Wrap(inner error, location string, message string, details ...any) error {
 		Location:     location,
 		Message:      message,
 		Details:      make([]any, 0, len(details)),
-		TimeStamp:    time.Now().Unix(),
+		Timestamp:    time.Now().Unix(),
 		Code:         ErrorCode(inner),
 	}
 

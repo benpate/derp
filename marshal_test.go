@@ -34,9 +34,9 @@ func TestError_MarshalJSON_Unchanged(t *testing.T) {
 		{},
 		BadRequest("location", "message"),
 		Internal("location", "message", "text", 42, 1.5, true, nil, []string{"a", "b"}, map[string]any{"key": "<value>"}),
-		{Code: 500, Location: "location", Message: "message", URL: "https://example.com/?a=1&b=2", Details: []any{}, TimeStamp: 12345},
-		{Code: 404, Location: "outer", Message: "message", TimeStamp: 12345, WrappedValue: inner},
-		{Code: 404, Location: "outer", Message: "message", TimeStamp: 12345, WrappedValue: &inner},
+		{Code: 500, Location: "location", Message: "message", URL: "https://example.com/?a=1&b=2", Details: []any{}, Timestamp: 12345},
+		{Code: 404, Location: "outer", Message: "message", Timestamp: 12345, WrappedValue: inner},
+		{Code: 404, Location: "outer", Message: "message", Timestamp: 12345, WrappedValue: &inner},
 	}
 
 	for index, test := range tests {

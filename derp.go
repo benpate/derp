@@ -112,7 +112,7 @@ func newError(code int, location string, message string, details ...any) Error {
 		Code:      code,
 		Message:   message,
 		Details:   make([]any, 0, len(details)),
-		TimeStamp: time.Now().Unix(),
+		Timestamp: time.Now().Unix(),
 	}
 
 	result.applyDetails(details)
@@ -201,7 +201,8 @@ func RetryAfter(err error) time.Duration {
 	return 0
 }
 
-// URL retrieves the best-fit error URL for any type of error
+// URL returns the first help URL found in the error chain, searching joined errors as well.
+// It returns an empty string when no error in the chain has one.
 func URL(err error) string {
 
 	// double nil check to make nilaway happy
@@ -209,11 +210,41 @@ func URL(err error) string {
 		return ""
 	}
 
+	// The outermost URL wins, so a wrapper can replace the help page of the error beneath it.
 	if getter, ok := err.(URLGetter); ok {
-		return getter.GetURL()
+		if url := getter.GetURL(); url != "" {
+			return url
+		}
 	}
 
-	return ""
+	// An error made by errors.Join has several inner errors, which errors.Unwrap does not return.
+	if joined, ok := err.(interface{ Unwrap() []error }); ok {
+		for _, inner := range joined.Unwrap() {
+			if url := URL(inner); url != "" {
+				return url
+			}
+		}
+
+		return ""
+	}
+
+	return URL(errors.Unwrap(err))
+}
+
+// Timestamp returns the Unix time (in seconds) when the outermost error was created,
+// or zero when that error does not record one.
+func Timestamp(err error) int64 {
+
+	// double nil check to make nilaway happy
+	if IsNil(err) || err == nil {
+		return 0
+	}
+
+	if getter, ok := err.(TimestampGetter); ok {
+		return getter.GetTimestamp()
+	}
+
+	return 0
 }
 
 // Details retrieves the best-fit error details for any type of error

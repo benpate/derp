@@ -10,7 +10,7 @@ type Error struct {
 	Message      string `json:"message"`              // Primary (top-level) error message for this error
 	URL          string `json:"url,omitempty"`        // URL to a web page with more information about this error
 	Details      []any  `json:"details,omitempty"`    // Additional information related to this error message, such as parameters to the function that caused the error.
-	TimeStamp    int64  `json:"timestamp"`            // Unix Epoch timestamp of the date/time when this error was created
+	Timestamp    int64  `json:"timestamp"`            // Unix Epoch timestamp of the date/time when this error was created
 	WrappedValue error  `json:"innerError,omitempty"` // An underlying error object used to identify the root cause of this error.
 }
 
@@ -84,9 +84,9 @@ func (err Error) GetDetails() []any {
 	return err.Details
 }
 
-// GetTimeStamp returns the error TimeStamp embedded in this Error.
-func (err Error) GetTimeStamp() int64 {
-	return err.TimeStamp
+// GetTimestamp returns the error Timestamp embedded in this Error.
+func (err Error) GetTimestamp() int64 {
+	return err.Timestamp
 }
 
 // Unwrap supports Go 1.13+ error unwrapping

@@ -67,6 +67,11 @@ func WithUnauthorized() Option {
 	return WithCode(codeUnauthorizedError)
 }
 
+// WithValidation returns an option that sets the derp.Error code to 422 (Validation)
+func WithValidation() Option {
+	return WithCode(codeValidationError)
+}
+
 // WithWrappedValue returns an option that sets the derp.Error wrapped value
 func WithWrappedValue(inner error) Option {
 	return func(e *Error) {
@@ -78,6 +83,13 @@ func WithWrappedValue(inner error) Option {
 func WithMessage(message string) Option {
 	return func(e *Error) {
 		e.Message = message
+	}
+}
+
+// WithURL returns an option that sets the derp.Error help URL: a web page with more information about the error
+func WithURL(url string) Option {
+	return func(e *Error) {
+		e.URL = url
 	}
 }
 

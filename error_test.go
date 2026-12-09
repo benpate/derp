@@ -75,7 +75,7 @@ func TestErrorAccessors(t *testing.T) {
 		Message:   "the message",
 		URL:       "https://example.com/help",
 		Details:   []any{"a", "b"},
-		TimeStamp: 1234567890,
+		Timestamp: 1234567890,
 	}
 
 	require.Equal(t, 404, err.GetErrorCode())
@@ -83,7 +83,7 @@ func TestErrorAccessors(t *testing.T) {
 	require.Equal(t, "the message", err.GetMessage())
 	require.Equal(t, "https://example.com/help", err.GetURL())
 	require.Equal(t, []any{"a", "b"}, err.GetDetails())
-	require.Equal(t, int64(1234567890), err.GetTimeStamp())
+	require.Equal(t, int64(1234567890), err.GetTimestamp())
 }
 
 // TestError_NotComparable pins that Error is not comparable, and that errors.Is is safe to use on one.

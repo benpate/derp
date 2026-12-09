@@ -149,6 +149,16 @@ func (err HTTPError) GetErrorCode() int {
 	return err.Response.StatusCode
 }
 
+// GetMessage returns the explanation given for this failure, or the response's status line when there is none.
+func (err HTTPError) GetMessage() string {
+	return err.Error()
+}
+
+// GetDetails returns the request report and the response report, in that order.
+func (err HTTPError) GetDetails() []any {
+	return []any{err.Request, err.Response}
+}
+
 // Unwrap returns the inner error wrapped by this HTTPError.
 func (err HTTPError) Unwrap() error {
 	return err.WrappedValue

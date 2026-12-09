@@ -404,3 +404,30 @@ func TestIsTooManyRequests_Bounded(t *testing.T) {
 	require.True(t, isTooMany)
 	require.Equal(t, maxRetryAfter, wait)
 }
+
+// TestHTTPError_GetMessage confirms that Message reads an HTTPError the way Error does:
+// the explanation when there is one, and the status line otherwise.
+func TestHTTPError_GetMessage(t *testing.T) {
+
+	statusOnly := HTTPError{Response: HTTPResponseReport{StatusCode: 404, Status: "404 Not Found"}}
+	require.Equal(t, "404 Not Found", statusOnly.GetMessage())
+	require.Equal(t, "404 Not Found", Message(statusOnly))
+
+	explained := HTTPError{Message: "Body could not be decoded", Response: HTTPResponseReport{StatusCode: 200, Status: "200 OK"}}
+	require.Equal(t, "Body could not be decoded", explained.GetMessage())
+	require.Equal(t, "Body could not be decoded", Message(explained))
+}
+
+// TestHTTPError_GetDetails confirms that Details returns the request and response reports, in that order.
+func TestHTTPError_GetDetails(t *testing.T) {
+
+	err := HTTPError{
+		Request:  HTTPRequestReport{Method: "GET", URL: "https://example.com/path"},
+		Response: HTTPResponseReport{StatusCode: 502, Status: "502 Bad Gateway"},
+	}
+
+	details := Details(err)
+	require.Len(t, details, 2)
+	require.Equal(t, err.Request, details[0])
+	require.Equal(t, err.Response, details[1])
+}

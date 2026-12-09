@@ -466,3 +466,58 @@ func TestErrorGetRetryAfter_StaysADelegation(t *testing.T) {
 	// An Error with nothing below it has no duration of its own to report.
 	require.Equal(t, time.Duration(0), Error{Code: 429}.GetRetryAfter())
 }
+
+// TestURL_WalksChain confirms that a help URL set where an error starts
+// is still found after the error has been wrapped.
+func TestURL_WalksChain(t *testing.T) {
+
+	inner := NotFound("inner", "message", WithURL("https://example.com/inner"))
+
+	// derp wrappers
+	wrapped := Wrap(Wrap(inner, "middle", "message"), "outer", "message")
+	require.Equal(t, "https://example.com/inner", URL(wrapped))
+
+	// standard library wrappers
+	require.Equal(t, "https://example.com/inner", URL(fmt.Errorf("wrapped: %w", inner)))
+
+	// pointers to derp errors
+	require.Equal(t, "https://example.com/inner", URL(Wrap(&inner, "outer", "message")))
+
+	// a chain with no URL
+	require.Equal(t, "", URL(Wrap(errors.New("standard error"), "outer", "message")))
+}
+
+// TestURL_OutermostWins confirms that a wrapper's own URL replaces the one beneath it.
+func TestURL_OutermostWins(t *testing.T) {
+	inner := NotFound("inner", "message", WithURL("https://example.com/inner"))
+	wrapped := Wrap(inner, "outer", "message", WithURL("https://example.com/outer"))
+	require.Equal(t, "https://example.com/outer", URL(wrapped))
+}
+
+// TestURL_Joined confirms that URL searches each error made by errors.Join, in order.
+func TestURL_Joined(t *testing.T) {
+
+	first := errors.New("standard error")
+	second := NotFound("second", "message", WithURL("https://example.com/second"))
+	third := NotFound("third", "message", WithURL("https://example.com/third"))
+
+	require.Equal(t, "https://example.com/second", URL(errors.Join(first, second, third)))
+	require.Equal(t, "https://example.com/second", URL(Wrap(errors.Join(first, second), "outer", "message")))
+	require.Equal(t, "", URL(errors.Join(first, errors.New("another"))))
+}
+
+func TestTimestamp(t *testing.T) {
+
+	// nil error has no time stamp
+	require.Equal(t, int64(0), Timestamp(nil))
+
+	// standard errors do not implement TimestampGetter
+	require.Equal(t, int64(0), Timestamp(errors.New("standard error")))
+
+	// derp errors return their time stamp
+	require.Equal(t, int64(1234), Timestamp(Error{Timestamp: 1234}))
+
+	// constructors record the current time
+	before := time.Now().Unix()
+	require.GreaterOrEqual(t, Timestamp(NotFound("location", "message")), before)
+}

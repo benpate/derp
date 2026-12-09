@@ -41,6 +41,12 @@ type URLGetter interface {
 	GetURL() string
 }
 
+// TimestampGetter interface wraps the GetTimestamp method, which returns the time when this error was created
+type TimestampGetter interface {
+	// GetTimestamp returns the Unix time (in seconds) when this error was created.
+	GetTimestamp() int64
+}
+
 // timeoutReporter wraps the Timeout method that the standard library's network, context, and
 // deadline errors use to say that an operation ran out of time
 type timeoutReporter interface {

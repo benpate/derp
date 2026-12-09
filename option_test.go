@@ -147,3 +147,17 @@ func TestOption_Nil_BesideRealOption(t *testing.T) {
 	assert.Equal(t, codeInternalError, e.Code)
 	assert.Equal(t, []any{"detail"}, e.Details)
 }
+
+func TestWithValidation(t *testing.T) {
+	err := newError(codeBadRequestError, "location", "message", WithValidation())
+	assert.Equal(t, codeValidationError, ErrorCode(err))
+	assert.True(t, IsValidationError(err))
+	assert.Empty(t, err.Details)
+}
+
+func TestWithURL(t *testing.T) {
+	err := NotFound("location", "message", WithURL("https://example.com/help"))
+	assert.Equal(t, "https://example.com/help", err.URL)
+	assert.Equal(t, "https://example.com/help", URL(err))
+	assert.Empty(t, err.Details)
+}

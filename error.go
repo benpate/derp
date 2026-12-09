@@ -5,13 +5,14 @@ import "time"
 // Error represents a runtime error: a numeric code, a location, a message, and an optional wrapped error.
 // It is not comparable. Using == on two Errors panics, so test an error with errors.Is or the Is functions.
 type Error struct {
-	Code         int    `json:"code"`                 // Numeric error code (such as an HTTP status code) to report to the client.
-	Location     string `json:"location"`             // Function name (or other location description) of where the error occurred
-	Message      string `json:"message"`              // Primary (top-level) error message for this error
-	URL          string `json:"url,omitempty"`        // URL to a web page with more information about this error
-	Details      []any  `json:"details,omitempty"`    // Additional information related to this error message, such as parameters to the function that caused the error.
-	Timestamp    int64  `json:"timestamp"`            // Unix Epoch timestamp of the date/time when this error was created
-	WrappedValue error  `json:"innerError,omitempty"` // An underlying error object used to identify the root cause of this error.
+	Code         int           `json:"code"`                 // Numeric error code (such as an HTTP status code) to report to the client.
+	Location     string        `json:"location"`             // Function name (or other location description) of where the error occurred
+	Message      string        `json:"message"`              // Primary (top-level) error message for this error
+	URL          string        `json:"url,omitempty"`        // URL to a web page with more information about this error
+	Details      []any         `json:"details,omitempty"`    // Additional information related to this error message, such as parameters to the function that caused the error.
+	RetryAfter   time.Duration `json:"retryAfter,omitempty"` // How long to wait before trying again, in nanoseconds.  Zero means that this error names no wait.
+	Timestamp    int64         `json:"timestamp"`            // Unix Epoch timestamp of the date/time when this error was created
+	WrappedValue error         `json:"innerError,omitempty"` // An underlying error object used to identify the root cause of this error.
 }
 
 // IsZero returns true if this Error is empty / uninitialized
@@ -33,6 +34,10 @@ func (err Error) IsZero() bool {
 	}
 
 	if err.URL != "" {
+		return false
+	}
+
+	if err.RetryAfter != 0 {
 		return false
 	}
 
@@ -64,14 +69,17 @@ func (err Error) GetMessage() string {
 	return err.Message
 }
 
-// GetRetryAfter returns the retry-after duration carried by this Error's WrappedValue,
-// or zero when nothing below it carries one.
+// GetRetryAfter returns the wait that this Error names, or else the wait named by the
+// errors it wraps.  It returns zero when none of them names a wait.
 func (err Error) GetRetryAfter() time.Duration {
 
-	// RULE: This MUST stay a delegation.  RetryAfter's errors.As matches this Error first,
-	// so re-entering it one level down is what searches the rest of the chain.  Reading a
-	// field here instead would stop the search at the top.
-	return RetryAfter(err.WrappedValue)
+	if err.RetryAfter > 0 {
+		return err.RetryAfter
+	}
+
+	// RULE: An Error with no wait of its own MUST delegate.  RetryAfter's errors.As matches
+	// this Error first, so continuing one level down is what searches the rest of the chain.
+	return namedRetryAfter(err.WrappedValue)
 }
 
 // GetURL returns the help URL embedded in this Error.

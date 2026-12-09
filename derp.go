@@ -76,6 +76,13 @@ func Validation(message string, details ...any) Error {
 	return newError(codeValidationError, "", message, details...)
 }
 
+// TooManyRequests returns a (429) Too Many Requests error
+// which indicates that the caller must wait before trying again.  Name the wait with WithRetryAfter.
+// https://www.rfc-editor.org/rfc/rfc6585.html#section-4
+func TooManyRequests(location string, message string, details ...any) Error {
+	return newError(codeTooManyRequestsError, location, message, details...)
+}
+
 // Internal returns a (500) Internal Server Error
 // which represents a generic error message, given when an unexpected condition was encountered and no more specific message is suitable.
 // https://www.rfc-editor.org/rfc/rfc9110.html#name-500-internal-server-error
@@ -180,9 +187,26 @@ func Location(err error) string {
 	return ""
 }
 
-// RetryAfter retrieves the best-fit retry-after duration for any type of error.  It reads the
-// duration from the outermost value in the chain that carries one, through foreign wrappers.
+// RetryAfter returns how long to wait before trying again: the wait that the error chain names,
+// or one minute when it names none.  It returns zero only for a nil error.
 func RetryAfter(err error) time.Duration {
+
+	// double nil check to make nilaway happy
+	if IsNil(err) || err == nil {
+		return 0
+	}
+
+	if wait := namedRetryAfter(err); wait > 0 {
+		return wait
+	}
+
+	// RULE: This is the one place the default is applied.  A wait of zero gets it too,
+	// so that a host that always answers "retry now" cannot make its caller spin.
+	return defaultRetryAfter
+}
+
+// namedRetryAfter returns the wait that the error chain names, or zero when it names none.
+func namedRetryAfter(err error) time.Duration {
 
 	// double nil check to make nilaway happy
 	if IsNil(err) || err == nil {

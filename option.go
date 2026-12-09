@@ -1,5 +1,7 @@
 package derp
 
+import "time"
+
 // Option defines a function that modifies a derp.Error.
 // A nil Option is skipped: it is not called, and it is not stored as a detail.
 type Option func(*Error)
@@ -62,6 +64,11 @@ func WithInternal() Option {
 	return WithCode(codeInternalError)
 }
 
+// WithTooManyRequests returns an option that sets the derp.Error code to 429 (Too Many Requests)
+func WithTooManyRequests() Option {
+	return WithCode(codeTooManyRequestsError)
+}
+
 // WithUnauthorized returns an option that sets the derp.Error code to 401 (Unauthorized)
 func WithUnauthorized() Option {
 	return WithCode(codeUnauthorizedError)
@@ -83,6 +90,14 @@ func WithWrappedValue(inner error) Option {
 func WithMessage(message string) Option {
 	return func(e *Error) {
 		e.Message = message
+	}
+}
+
+// WithRetryAfter returns an option that sets how long to wait before trying again.
+// A wait of zero or less names no wait, so RetryAfter gives its default.
+func WithRetryAfter(wait time.Duration) Option {
+	return func(e *Error) {
+		e.RetryAfter = wait
 	}
 }
 

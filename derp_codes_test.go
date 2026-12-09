@@ -177,7 +177,7 @@ func TestPublicAPI_ArrayError(t *testing.T) {
 		require.Equal(t, codeInternalError, ErrorCode(err))
 		require.Equal(t, "", Location(err))
 		require.Nil(t, Details(err))
-		require.Zero(t, RetryAfter(err))
+		require.Equal(t, defaultRetryAfter, RetryAfter(err))
 		require.Equal(t, "array error", RootMessage(err))
 		Report(err)
 	})
@@ -545,4 +545,45 @@ func FuzzIsNotFound(f *testing.F) {
 		// The fallback is a case-insensitive match on exactly "not found"
 		require.Equal(t, strings.EqualFold(message, "not found"), IsNotFound(err), "message %q", message)
 	})
+}
+
+// TestTooManyRequests confirms that a 429 can be built with a wait, and that the wait
+// is read back through IsTooManyRequests and through any wrapper.
+func TestTooManyRequests(t *testing.T) {
+
+	err := TooManyRequests("location", "Slow down", WithRetryAfter(5*time.Minute), "detail")
+	require.Equal(t, codeTooManyRequestsError, err.Code)
+	require.Equal(t, 5*time.Minute, err.RetryAfter)
+	require.Equal(t, []any{"detail"}, err.Details)
+
+	isTooMany, wait := IsTooManyRequests(err)
+	require.True(t, isTooMany)
+	require.Equal(t, 5*time.Minute, wait)
+
+	// through derp and standard library wrappers
+	isTooMany, wait = IsTooManyRequests(Wrap(fmt.Errorf("wrapped: %w", err), "outer", "message"))
+	require.True(t, isTooMany)
+	require.Equal(t, 5*time.Minute, wait)
+
+	// with no wait named, the default applies
+	isTooMany, wait = IsTooManyRequests(TooManyRequests("location", "Slow down"))
+	require.True(t, isTooMany)
+	require.Equal(t, defaultRetryAfter, wait)
+}
+
+// TestWithTooManyRequests confirms that the option turns any error into a 429
+func TestWithTooManyRequests(t *testing.T) {
+
+	err := Wrap(errors.New("upstream"), "location", "message", WithTooManyRequests(), WithRetryAfter(time.Second))
+
+	isTooMany, wait := IsTooManyRequests(err)
+	require.True(t, isTooMany)
+	require.Equal(t, time.Second, wait)
+}
+
+// TestWithRetryAfter_ZeroOrLess confirms that a wait of zero or less names no wait
+func TestWithRetryAfter_ZeroOrLess(t *testing.T) {
+	require.Equal(t, defaultRetryAfter, RetryAfter(TooManyRequests("location", "message", WithRetryAfter(0))))
+	require.Equal(t, defaultRetryAfter, RetryAfter(TooManyRequests("location", "message", WithRetryAfter(-time.Hour))))
+	require.False(t, Error{RetryAfter: time.Second}.IsZero())
 }

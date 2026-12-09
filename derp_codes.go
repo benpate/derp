@@ -82,9 +82,8 @@ func IsValidation(err error) bool {
 	return ErrorCode(err) == codeValidationError
 }
 
-// IsTooManyRequests returns TRUE if this is a 429 (Too Many Requests) error.
-// If TRUE, it tries to find the recommended retry duration from the returned
-// error.  If no duration is found, then a default 1 minute retry duration is used.
+// IsTooManyRequests returns TRUE if this is a 429 (Too Many Requests) error, along with the
+// wait that RetryAfter gives for it.  The wait is returned here so that no caller overlooks it.
 func IsTooManyRequests(err error) (bool, time.Duration) {
 
 	// Early return if NOT a 429 (Too Many Requests) error
@@ -92,13 +91,7 @@ func IsTooManyRequests(err error) (bool, time.Duration) {
 		return false, 0
 	}
 
-	// Try to use the recommended retry duration
-	if retryAfter := RetryAfter(err); retryAfter > 0 {
-		return true, retryAfter
-	}
-
-	// If no retry-after duration is given, use 1 minute as a default
-	return true, defaultRetryAfter
+	return true, RetryAfter(err)
 }
 
 // IsInternal returns TRUE if this is a 500 (Internal Server Error) error.

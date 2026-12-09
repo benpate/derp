@@ -193,24 +193,26 @@ func TestHTTPError_Interface(t *testing.T) {
 
 func TestHTTPError_GetRetryAfter_Default(t *testing.T) {
 
-	// With no recognized headers, GetRetryAfter falls back to 1 minute.
+	// With no recognized headers, GetRetryAfter names no wait, and RetryAfter gives the default.
 	err := HTTPError{
 		Response: HTTPResponseReport{StatusCode: 429},
 	}
-	require.Equal(t, time.Minute, err.GetRetryAfter())
+	require.Equal(t, time.Duration(0), err.GetRetryAfter())
+	require.Equal(t, time.Minute, RetryAfter(err))
 }
 
 func TestHTTPError_GetRetryAfter_InvalidValue(t *testing.T) {
 
 	// A header value that is neither an integer nor a timestamp is ignored,
-	// so GetRetryAfter falls back to 1 minute.
+	// so GetRetryAfter names no wait, and RetryAfter gives the default.
 	err := HTTPError{
 		Response: HTTPResponseReport{
 			StatusCode: 429,
 			Header:     http.Header{"Retry-After": []string{"not-a-number"}},
 		},
 	}
-	require.Equal(t, time.Minute, err.GetRetryAfter())
+	require.Equal(t, time.Duration(0), err.GetRetryAfter())
+	require.Equal(t, time.Minute, RetryAfter(err))
 }
 
 func TestHTTPError_GetRetryAfter_RFC1123(t *testing.T) {
@@ -250,7 +252,7 @@ func TestNewHTTPError_NilBoth(t *testing.T) {
 	require.Equal(t, "", result.Request.URL)
 	require.Equal(t, "", result.Response.Status)
 	require.Equal(t, 0, result.GetErrorCode())
-	require.Equal(t, time.Minute, result.GetRetryAfter())
+	require.Equal(t, time.Duration(0), result.GetRetryAfter())
 	require.Nil(t, result.Unwrap())
 }
 
@@ -430,4 +432,25 @@ func TestHTTPError_GetDetails(t *testing.T) {
 	require.Len(t, details, 2)
 	require.Equal(t, err.Request, details[0])
 	require.Equal(t, err.Response, details[1])
+}
+
+// TestParseRetryAfter confirms that the header parser is usable without building an HTTPError.
+func TestParseRetryAfter(t *testing.T) {
+
+	// no headers at all, including a nil map
+	require.Equal(t, time.Duration(0), ParseRetryAfter(nil))
+	require.Equal(t, time.Duration(0), ParseRetryAfter(http.Header{}))
+
+	// a count of seconds
+	require.Equal(t, 30*time.Second, ParseRetryAfter(http.Header{"Retry-After": []string{"30"}}))
+
+	// the first header in the list wins
+	both := http.Header{"Retry-After": []string{"30"}, "X-Ratelimit-Reset": []string{"90"}}
+	require.Equal(t, 30*time.Second, ParseRetryAfter(both))
+
+	// a value that cannot be read names no wait
+	require.Equal(t, time.Duration(0), ParseRetryAfter(http.Header{"Retry-After": []string{"soon"}}))
+
+	// the result is bounded
+	require.Equal(t, maxRetryAfter, ParseRetryAfter(http.Header{"Retry-After": []string{"999999"}}))
 }

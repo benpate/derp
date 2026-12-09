@@ -217,8 +217,8 @@ func TestRetryAfter(t *testing.T) {
 	// nil error has no retry-after
 	require.Equal(t, time.Duration(0), RetryAfter(nil))
 
-	// standard errors do not implement RetryAfterGetter
-	require.Equal(t, time.Duration(0), RetryAfter(errors.New("standard error")))
+	// standard errors do not implement RetryAfterGetter, so they get the default
+	require.Equal(t, defaultRetryAfter, RetryAfter(errors.New("standard error")))
 
 	// HTTPError implements RetryAfterGetter
 	httpError := HTTPError{
@@ -399,10 +399,12 @@ func TestRetryAfter_SurvivesAForeignWrapper(t *testing.T) {
 	// errors.Join reaches the 429 through Unwrap() []error, which errors.As also walks.
 	require.Equal(t, 30*time.Second, RetryAfter(errors.Join(errors.New("unrelated"), rateLimited)))
 
-	// Nothing in the chain carries a duration, so there is none to report.
-	require.Equal(t, time.Duration(0), RetryAfter(foreignWrapper{inner: errors.New("plain")}))
-	require.Equal(t, time.Duration(0), RetryAfter(Wrap(nil, "location", "message")))
-	require.Equal(t, time.Duration(0), RetryAfter(NotFound("location", "gone")))
+	// Nothing in the chain names a wait, so RetryAfter gives its default.
+	require.Equal(t, defaultRetryAfter, RetryAfter(foreignWrapper{inner: errors.New("plain")}))
+	require.Equal(t, defaultRetryAfter, RetryAfter(Wrap(nil, "location", "message")))
+	require.Equal(t, defaultRetryAfter, RetryAfter(NotFound("location", "gone")))
+
+	// Only a nil error has no wait at all.
 	require.Equal(t, time.Duration(0), RetryAfter(nil))
 }
 
@@ -446,8 +448,8 @@ func TestIsTooManyRequests_ReportsTheHostsOwnDelayThroughAnyWrapper(t *testing.T
 	}
 }
 
-// TestErrorGetRetryAfter_StaysADelegation confirms that an Error reports the duration carried
-// below it, which is what lets RetryAfter search past the outermost Error.
+// TestErrorGetRetryAfter_StaysADelegation confirms that an Error with no wait of its own reports
+// the wait named below it, which is what lets RetryAfter search past the outermost Error.
 func TestErrorGetRetryAfter_StaysADelegation(t *testing.T) {
 
 	// Pinned directly so that replacing the delegation with a field read fails HERE and
@@ -465,6 +467,14 @@ func TestErrorGetRetryAfter_StaysADelegation(t *testing.T) {
 
 	// An Error with nothing below it has no duration of its own to report.
 	require.Equal(t, time.Duration(0), Error{Code: 429}.GetRetryAfter())
+
+	// The default belongs to RetryAfter alone, so it does not appear here even when
+	// the Error wraps something that names no wait.
+	require.Equal(t, time.Duration(0), Error{Code: 429, WrappedValue: errors.New("plain")}.GetRetryAfter())
+
+	// An Error's own wait wins over the one below it
+	outer.RetryAfter = 10 * time.Second
+	require.Equal(t, 10*time.Second, outer.GetRetryAfter())
 }
 
 // TestURL_WalksChain confirms that a help URL set where an error starts

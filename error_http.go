@@ -168,15 +168,16 @@ func (err HTTPError) Unwrap() error {
  * HTTP-Specific Helper Methods
  *****************************************/
 
-// GetRetryAfter returns the number of seconds to wait until retrying
-// the transaction.  It is derived from one of several possible headers
-// in the HTTP response, including `Retry-After`, `X-Ratelimit-Reset`,
-// and `X-Rate-Limit-Reset`.
-//
-// If no such header is found, this method returns a default of 1 minute.
-// The response is not trusted, so the result is always between zero and 24 hours.
-// https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Status/429
+// GetRetryAfter returns the wait that the response headers name, as ParseRetryAfter reads it.
+// It returns zero when they name none.
 func (err HTTPError) GetRetryAfter() time.Duration {
+	return ParseRetryAfter(err.Response.Header)
+}
+
+// ParseRetryAfter returns the wait named by `Retry-After`, `X-Ratelimit-Reset`, or `X-Rate-Limit-Reset`,
+// or zero when no header names one.  The headers are not trusted, so the result is never over 24 hours.
+// https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Status/429
+func ParseRetryAfter(header http.Header) time.Duration {
 
 	// List of headers that might contain retry-after information
 	headers := []string{
@@ -186,10 +187,10 @@ func (err HTTPError) GetRetryAfter() time.Duration {
 	}
 
 	// Try each header in the list
-	for _, header := range headers {
+	for _, name := range headers {
 
 		// Get the header value
-		value := err.Response.Header.Get(header)
+		value := header.Get(name)
 
 		// If the header is empty, then skip
 		if value == "" {
@@ -222,8 +223,8 @@ func (err HTTPError) GetRetryAfter() time.Duration {
 		}
 	}
 
-	// If no value is found, wait 1 minute before retrying
-	return defaultRetryAfter
+	// No header names a wait
+	return 0
 }
 
 // retryAfterSeconds converts a number from a header into a wait between zero and maxRetryAfter.

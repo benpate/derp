@@ -11,20 +11,31 @@ func (err *Error) applyDetails(details []any) {
 
 	for _, detail := range details {
 
-		option, isOption := detail.(Option)
+		switch typed := detail.(type) {
 
-		if !isOption {
+		case Option:
+			err.applyOption(typed)
+
+		// An option written without its parentheses, such as `derp.WithNotFound`, is applied too.
+		case func() Option:
+			if typed != nil {
+				err.applyOption(typed())
+			}
+
+		default:
 			err.Details = append(err.Details, detail)
-			continue
 		}
-
-		// A nil Option is skipped, because calling it would panic.
-		if option == nil {
-			continue
-		}
-
-		option(err)
 	}
+}
+
+// applyOption calls one Option. A nil Option is skipped, because calling it would panic.
+func (err *Error) applyOption(option Option) {
+
+	if option == nil {
+		return
+	}
+
+	option(err)
 }
 
 // WithCode returns an option that sets the derp.Error code

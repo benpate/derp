@@ -161,3 +161,37 @@ func TestWithURL(t *testing.T) {
 	assert.Equal(t, "https://example.com/help", URL(err))
 	assert.Empty(t, err.Details)
 }
+
+func TestOption_Uncalled(t *testing.T) {
+
+	// An option written without its parentheses is applied, and is not stored as a detail.
+	err := Internal("location", "message", WithNotFound, "detail")
+	assert.Equal(t, codeNotFoundError, ErrorCode(err))
+	assert.Equal(t, []any{"detail"}, err.Details)
+}
+
+func TestOption_Uncalled_Nil(t *testing.T) {
+
+	var uncalled func() Option
+
+	err := Internal("location", "message", uncalled, "detail")
+	assert.Equal(t, codeInternalError, ErrorCode(err))
+	assert.Equal(t, []any{"detail"}, err.Details)
+}
+
+func TestOption_Uncalled_ReturnsNil(t *testing.T) {
+
+	uncalled := func() Option { return nil }
+
+	err := Internal("location", "message", uncalled)
+	assert.Equal(t, codeInternalError, ErrorCode(err))
+	assert.Empty(t, err.Details)
+}
+
+func TestOption_Uncalled_WithArgument(t *testing.T) {
+
+	// An option that needs an argument cannot be applied, so it is stored as a detail.
+	err := Internal("location", "message", WithCode)
+	assert.Equal(t, codeInternalError, ErrorCode(err))
+	assert.Len(t, err.Details, 1)
+}

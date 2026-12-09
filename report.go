@@ -6,7 +6,7 @@ func Report(err error) {
 
 	// If the error is NOT nil, then send "Report" to each installed reporter.
 	if NotNil(err) {
-		reporters.report(err)
+		globalReporters.report(err)
 	}
 }
 

@@ -8,7 +8,7 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-// Tests for Wrap and WrapIF in wrap.go
+// Tests for Wrap and WrapIf in wrap.go
 
 func TestWrapGenericError(t *testing.T) {
 
@@ -43,19 +43,19 @@ func TestWrap_EmptyValue(t *testing.T) {
 func TestWrapIF_EmptyValue(t *testing.T) {
 
 	{
-		err := WrapIF(nil, "TestEmptyWrappedValue", "This should return nil")
+		err := WrapIf(nil, "TestEmptyWrappedValue", "This should return nil")
 		assert.Nil(t, err)
 	}
 
 	{
 		var innerError error
-		outer := WrapIF(innerError, "Should Still Be Empty", "Really")
+		outer := WrapIf(innerError, "Should Still Be Empty", "Really")
 		assert.Nil(t, outer)
 	}
 }
 
 func TestWrapIF_NotNil(t *testing.T) {
-	err := WrapIF(errors.New("inner"), "location", "message")
+	err := WrapIf(errors.New("inner"), "location", "message")
 	require.Error(t, err)
 	require.Equal(t, codeInternalError, ErrorCode(err))
 }
@@ -78,8 +78,8 @@ func TestWrap_TypedNilPointer(t *testing.T) {
 	// The typed-nil inner value is not serialized into the Details
 	require.Empty(t, Details(wrapped))
 
-	// WrapIF treats a typed-nil inner value as nil, and returns nil
-	require.Nil(t, WrapIF(inner, "Location", "Message"))
+	// WrapIf treats a typed-nil inner value as nil, and returns nil
+	require.Nil(t, WrapIf(inner, "Location", "Message"))
 }
 
 // FuzzWrapChain confirms that arbitrarily deep chains of wrapped errors can be
@@ -109,7 +109,6 @@ func FuzzWrapChain(f *testing.F) {
 
 		// Unwrapping always terminates at the root error
 		require.Equal(t, root.Error(), Unwrap(err).Error())
-		require.Equal(t, RootCause(err), Unwrap(err))
 
 		// The root location is always the innermost location
 		require.Equal(t, "RootLocation", RootLocation(err))

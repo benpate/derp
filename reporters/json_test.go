@@ -1,4 +1,4 @@
-package plugins
+package reporters
 
 import (
 	"errors"
@@ -57,7 +57,7 @@ func TestEncode(t *testing.T) {
 	require.JSONEq(t, `{"message":"unencodable error"}`, string(encode(unencodable{})))
 
 	// An error that panics is printed as its type name
-	require.JSONEq(t, `{"message":"plugins.panicking"}`, string(encode(panicking{})))
+	require.JSONEq(t, `{"message":"reporters.panicking"}`, string(encode(panicking{})))
 
 	// An error that encodes to null is printed as its message
 	require.JSONEq(t, `{"message":"null error"}`, string(encode(nullJSON{})))

@@ -1,4 +1,4 @@
-package plugins
+package reporters
 
 import (
 	"bytes"
@@ -11,7 +11,7 @@ import (
 type JSON struct{}
 
 // Report implements the `derp.Reporter` interface, which allows the JSON
-// plugin to be called by the derp.Report() method.
+// reporter to be called by the derp.Report() method.
 func (JSON) Report(err error) {
 
 	if err == nil {

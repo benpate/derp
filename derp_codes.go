@@ -77,8 +77,8 @@ func IsMisdirectedRequest(err error) bool {
 	return ErrorCode(err) == codeMisdirectedRequestError
 }
 
-// IsValidationError returns TRUE if this is a 422 (Validation) error.
-func IsValidationError(err error) bool {
+// IsValidation returns TRUE if this is a 422 (Validation) error.
+func IsValidation(err error) bool {
 	return ErrorCode(err) == codeValidationError
 }
 
@@ -101,8 +101,8 @@ func IsTooManyRequests(err error) (bool, time.Duration) {
 	return true, defaultRetryAfter
 }
 
-// IsInternalServerError returns TRUE if this is a 500 (Internal Server Error) error.
-func IsInternalServerError(err error) bool {
+// IsInternal returns TRUE if this is a 500 (Internal Server Error) error.
+func IsInternal(err error) bool {
 	return ErrorCode(err) == codeInternalError
 }
 
@@ -117,9 +117,9 @@ func IsBadGateway(err error) bool {
 	return ErrorCode(err) == codeBadGatewayError
 }
 
-// IsTimeoutError returns TRUE if something took too long: a 408, 504, or 524 code, or any
+// IsTimeout returns TRUE if something took too long: a 408, 504, or 524 code, or any
 // error in the chain that reports a timeout, such as an expired context or a network deadline.
-func IsTimeoutError(err error) bool {
+func IsTimeout(err error) bool {
 
 	// double nil check to make nilaway happy
 	if IsNil(err) || err == nil {

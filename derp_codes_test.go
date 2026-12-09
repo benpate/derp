@@ -346,18 +346,18 @@ func TestIsMisdirectedRequest(t *testing.T) {
 
 func TestIsValidationError(t *testing.T) {
 	otherError := newError(0, "location", "message")
-	require.False(t, IsValidationError(otherError))
+	require.False(t, IsValidation(otherError))
 
 	validation := newError(422, "Location", "Message")
-	require.True(t, IsValidationError(validation))
+	require.True(t, IsValidation(validation))
 }
 
 func TestIsInternalServerError(t *testing.T) {
 	otherError := newError(0, "location", "message")
-	require.False(t, IsInternalServerError(otherError))
+	require.False(t, IsInternal(otherError))
 
 	internal := newError(500, "Location", "Message")
-	require.True(t, IsInternalServerError(internal))
+	require.True(t, IsInternal(internal))
 }
 
 func TestIsNotImplemented(t *testing.T) {
@@ -400,7 +400,7 @@ func TestIsTimeoutError(t *testing.T) {
 	}
 
 	for name, err := range timeouts {
-		require.True(t, IsTimeoutError(err), name)
+		require.True(t, IsTimeout(err), name)
 	}
 
 	others := map[string]error{
@@ -414,7 +414,7 @@ func TestIsTimeoutError(t *testing.T) {
 	}
 
 	for name, err := range others {
-		require.False(t, IsTimeoutError(err), name)
+		require.False(t, IsTimeout(err), name)
 	}
 }
 
@@ -515,7 +515,7 @@ func FuzzErrorCodeRanges(f *testing.F) {
 			require.True(t, IsClientError(err), "code %d should be a client error", code)
 		}
 
-		if IsInternalServerError(err) || IsNotImplemented(err) || IsBadGateway(err) {
+		if IsInternal(err) || IsNotImplemented(err) || IsBadGateway(err) {
 			require.True(t, IsServerError(err), "code %d should be a server error", code)
 		}
 	})

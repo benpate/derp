@@ -49,7 +49,7 @@ func TestOption_WithConflict(t *testing.T) {
 }
 
 func TestOption_WithInternalError(t *testing.T) {
-	e := newError(codeNotFoundError, "Location", "Message", WithInternalError())
+	e := newError(codeNotFoundError, "Location", "Message", WithInternal())
 	assert.Equal(t, codeInternalError, e.Code)
 }
 
@@ -122,7 +122,7 @@ func TestOption_Nil_WrapIF(t *testing.T) {
 
 	var option Option
 
-	wrapped := WrapIF(NotFound("Inner", "Message"), "Location", "Message", option)
+	wrapped := WrapIf(NotFound("Inner", "Message"), "Location", "Message", option)
 	require.Error(t, wrapped)
 
 	var e Error
@@ -151,7 +151,7 @@ func TestOption_Nil_BesideRealOption(t *testing.T) {
 func TestWithValidation(t *testing.T) {
 	err := newError(codeBadRequestError, "location", "message", WithValidation())
 	assert.Equal(t, codeValidationError, ErrorCode(err))
-	assert.True(t, IsValidationError(err))
+	assert.True(t, IsValidation(err))
 	assert.Empty(t, err.Details)
 }
 

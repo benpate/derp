@@ -57,8 +57,8 @@ func WithNotFound() Option {
 	return WithCode(codeNotFoundError)
 }
 
-// WithInternalError returns an option that sets the derp.Error code to 500 (Internal Server Error)
-func WithInternalError() Option {
+// WithInternal returns an option that sets the derp.Error code to 500 (Internal Server Error)
+func WithInternal() Option {
 	return WithCode(codeInternalError)
 }
 

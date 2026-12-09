@@ -36,9 +36,9 @@ func Wrap(inner error, location string, message string, details ...any) error {
 	return result
 }
 
-// WrapIF returns a wrapped error if the inner error is not nil.
+// WrapIf returns a wrapped error if the inner error is not nil.
 // If the inner error is nil, then this function returns nil.
-func WrapIF(inner error, location string, message string, details ...any) error {
+func WrapIf(inner error, location string, message string, details ...any) error {
 
 	// If the inner error is nil, then the wrapped error is nil, too.
 	if IsNil(inner) {

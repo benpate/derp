@@ -39,8 +39,8 @@ func TestDerp(t *testing.T) {
 	assert.Equal(t, outerError.Details[0], "other details here")
 	assert.Equal(t, IsNotFound(outerError), true)
 
-	// Test the RootCause() function
-	assert.Equal(t, "WrappedValue", RootCause(outerError).(Error).Location)
+	// Test the Unwrap() function
+	assert.Equal(t, "WrappedValue", Unwrap(outerError).(Error).Location)
 }
 
 func TestNewConvenienceFns(t *testing.T) {
@@ -152,7 +152,7 @@ func TestBadGateway(t *testing.T) {
 	require.Equal(t, codeBadGatewayError, ErrorCode(err))
 	require.True(t, IsBadGateway(err))
 	require.True(t, IsServerError(err))
-	require.False(t, IsInternalServerError(err))
+	require.False(t, IsInternal(err))
 }
 
 func TestGone(t *testing.T) {

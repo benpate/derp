@@ -52,13 +52,13 @@ Derp lets you include information about your entire call stack, so that you can 
 
 ### Error Codes
 
-Every derp error is defined with a specific error code, corresponding to the standard [HTTP status codes](https://www.rfc-editor.org/rfc/rfc9110.html#name-status-codes). These are created with helper functions such as `InternalError` and `NotFoundError`. To help you dig to the original cause of the error, nested error codes will "bubble up" from the original root cause, unless you specifically override them.
+Every derp error is defined with a specific error code, corresponding to the standard [HTTP status codes](https://www.rfc-editor.org/rfc/rfc9110.html#name-status-codes). These are created with helper functions such as `Internal` and `NotFound`. To help you dig to the original cause of the error, nested error codes will "bubble up" from the original root cause, unless you specifically override them.
 
-## 3. Reporting Plug-Ins
+## 3. Reporters
 
-The derp package uses plugins to report errors to an external source. Plugins can send the error to the error console, to a database, an external service, or anywhere else you desire.
+The derp package uses reporters to deliver errors to an external source. A reporter can send the error to the error console, to a database, an external service, or anywhere else you desire.
 
-Plugins are configured on a system-wide basis, usually when your application starts up. If you don't set up any plugins, then the default setting is to write each error to the standard error stream as JSON. A report is never empty: an error with no JSON form of its own is written as `{"message": ...}`, and a detail that cannot be encoded is written as its type name.
+Reporters are configured on a system-wide basis, usually when your application starts up. If you don't set up any reporters, then the default setting is to write each error to the standard error stream as JSON. A report is never empty: an error with no JSON form of its own is written as `{"message": ...}`, and a detail that cannot be encoded is written as its type name.
 
 The reporter list is safe for concurrent use: readers are wait-free, and `derp.SetReporters` replaces the whole list in one atomic swap. So an application may also reconfigure its reporters at runtime (say, when a server reloads its logging configuration) while other goroutines are reporting errors. `derp.Reporters` returns a copy of the current list, which lets a test replace the reporters and then put back what was there:
 
@@ -68,21 +68,21 @@ derp.SetReporters(recorder)
 t.Cleanup(func() { derp.SetReporters(previous...) })
 ```
 
-A plugin handles its own failures. If one panics, `derp.Report` recovers, discards the panic, and still calls the plugins after it. A nil plugin is left out of the list.
+A reporter handles its own failures. If one panics, `derp.Report` recovers, discards the panic, and still calls the reporters after it. A nil reporter is left out of the list.
 
 ```go
 import "github.com/benpate/derp/plugins/mongodb"
 
 func init() {
 
-    // Replace the default plugins.JSON{} with a database plugin
+    // Replace the default reporters.JSON{} with a database reporter
     // that inserts error reports into your database.
     derp.SetReporters(mongodb.New(connectionString, collectionName))
 }
 
 func SomewhereInYourCode() {
     // Report passes the error to each of the configured
-    // plugins, to deliver the error to its destination.
+    // reporters, to deliver the error to its destination.
     derp.Report(derp.Internal("location", "description", 0, nil))
 }
 ```
@@ -95,14 +95,14 @@ Derp uses HTTP status codes to classify error states, and includes several funct
 derp.IsBadRequest(err)
 derp.IsClientError(err)
 derp.IsServerError(err)  // any 5xx code
-derp.IsTimeoutError(err) // a 408, 504, or 524 code, an expired context, or a network deadline
+derp.IsTimeout(err) // a 408, 504, or 524 code, an expired context, or a network deadline
 ```
 
-### Plug-Ins
+### Built-In and Published Reporters
 
 The package includes a default reporter.  At startup, pass any objects that implement the `Reporter` interface to `derp.SetReporters()`, which replaces the whole list in a single atomic swap.
 
-* `plugins.JSON` writes each error report to the standard error stream as indented JSON (this package)
+* `reporters.JSON` writes each error report to the standard error stream as indented JSON (this package)
 * [`derp-mongo`](https://github.com/benpate/derp-mongo) writes error reports to a MongoDB database
 * [`derp-zerolog`](https://github.com/benpate/derp-zerolog) writes error reports to the [zerolog](https://github.com/rs/zerolog) logging package
 

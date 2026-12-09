@@ -71,13 +71,19 @@ t.Cleanup(func() { derp.SetReporters(previous...) })
 A reporter handles its own failures. If one panics, `derp.Report` recovers, discards the panic, and still calls the reporters after it. A nil reporter is left out of the list.
 
 ```go
-import "github.com/benpate/derp/plugins/mongodb"
+// A reporter is any type that has a Report method.
+type databaseReporter struct {
+    collection *mongo.Collection
+}
+
+func (reporter databaseReporter) Report(err error) {
+    // Insert the error into your database.
+}
 
 func init() {
 
-    // Replace the default reporters.JSON{} with a database reporter
-    // that inserts error reports into your database.
-    derp.SetReporters(mongodb.New(connectionString, collectionName))
+    // Replace the default reporters.JSON{} with the database reporter.
+    derp.SetReporters(databaseReporter{collection: collection})
 }
 
 func SomewhereInYourCode() {
@@ -103,7 +109,7 @@ derp.IsTimeout(err) // a 408, 504, or 524 code, an expired context, or a network
 The package includes a default reporter.  At startup, pass any objects that implement the `Reporter` interface to `derp.SetReporters()`, which replaces the whole list in a single atomic swap.
 
 * `reporters.JSON` writes each error report to the standard error stream as indented JSON (this package)
-* [`derp-mongo`](https://github.com/benpate/derp-mongo) writes error reports to a MongoDB database
+* [`derp-mongo`](https://github.com/EmissarySocial/emissary/tree/main/tools/derp-mongo) writes error reports to a MongoDB database (part of Emissary)
 * [`derp-zerolog`](https://github.com/benpate/derp-zerolog) writes error reports to the [zerolog](https://github.com/rs/zerolog) logging package
 
 ## Pull Requests Welcome
